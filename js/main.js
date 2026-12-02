@@ -1,5 +1,6 @@
 import { GAME_CONFIG, GAME_STATES } from "./config.js";
 import { GameManager } from "./game.js";
+import { GearManager } from "./gear-manager.js";
 import { Input } from "./input.js";
 import { Renderer } from "./renderer.js";
 
@@ -9,7 +10,12 @@ if (!(canvas instanceof HTMLCanvasElement)) {
   throw new Error("The game canvas element could not be found.");
 }
 
-const renderer = new Renderer(canvas);
+const gearManager = new GearManager();
+for (const gearConfig of GAME_CONFIG.gears) {
+  gearManager.add(gearConfig);
+}
+
+const renderer = new Renderer(canvas, { gearManager });
 const input = new Input(canvas);
 const game = new GameManager();
 input.initialize();
@@ -37,6 +43,9 @@ function handleStateInput() {
 
 function update(deltaSeconds) {
   game.update(deltaSeconds);
+  if (game.state === GAME_STATES.PLAYING) {
+    gearManager.update(deltaSeconds);
+  }
   renderer.update(deltaSeconds, game.state);
 }
 

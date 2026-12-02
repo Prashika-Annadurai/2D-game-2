@@ -9,7 +9,7 @@ import {
 } from "./mechanical-components.js";
 
 export class Renderer {
-  constructor(canvas) {
+  constructor(canvas, { gearManager } = {}) {
     this.canvas = canvas;
     this.context = canvas.getContext("2d", { alpha: false });
 
@@ -23,6 +23,7 @@ export class Renderer {
     this.context.lineCap = "round";
     this.context.lineJoin = "round";
     this.gearRotations = GAME_CONFIG.animation.gearAngularSpeeds.map(() => 0);
+    this.gearManager = gearManager;
   }
 
   update(deltaSeconds, state) {
@@ -54,6 +55,9 @@ export class Renderer {
     this.drawWatchHousing(context, centerX, centerY);
     this.drawInnerRings(context, centerX, centerY);
     this.drawDecorativeComponents(context, centerX, centerY);
+    if (this.gearManager) {
+      this.gearManager.render(context);
+    }
     this.drawState(
       context,
       state,
