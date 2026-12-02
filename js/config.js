@@ -59,6 +59,42 @@ export const GAME_CONFIG = Object.freeze({
   animation: Object.freeze({
     gearAngularSpeeds: Object.freeze([0.11, -0.14, 0.09, -0.12]),
   }),
+  gears: Object.freeze([
+    Object.freeze({
+      x: 380,
+      y: 300,
+      radius: 34,
+      teeth: 14,
+      angularVelocity: 0.6,
+      rotation: 0,
+      active: true,
+    }),
+    Object.freeze({
+      x: 620,
+      y: 300,
+      radius: 28,
+      teeth: 12,
+      angularVelocity: -0.8,
+      rotation: 0,
+      active: true,
+    }),
+    Object.freeze({
+      x: 500,
+      y: 184,
+      radius: 22,
+      teeth: 10,
+      angularVelocity: 1,
+      rotation: 0,
+      active: true,
+    }),
+  ]),
+  gearVisual: Object.freeze({
+    bodyColor: "#8a6a3c",
+    toothColor: "#9b8050",
+    rimColor: "#c5a96f",
+    hubColor: "#e8d8ae",
+    highlightAlpha: 0.5,
+  }),
   timing: Object.freeze({
     targetFrameRate,
     fixedStepMs: 1000 / targetFrameRate,
