@@ -80,6 +80,7 @@ export class Renderer {
     }
     this.drawMechanismPanel(context, state, activePlayTimeSeconds);
     this.drawCadencePanel(context);
+    this.drawGuidancePanel(context, state);
     this.drawState(
       context,
       state,
@@ -498,6 +499,96 @@ export class Renderer {
     context.font = "11px Georgia, serif";
     context.fillText(`LOCKED: ${lockedCount} / ${platforms.length}`, x + 12, y + 186);
 
+    context.restore();
+  }
+
+  getContextualGuidance(state) {
+    if (state === GAME_STATES.MENU) {
+      return "Press Enter to begin. Drag the pendulum weight to tune tempo and lock both platforms.";
+    }
+    if (state === GAME_STATES.PAUSED) {
+      return "Simulation paused. Press Enter or Escape to resume.";
+    }
+    if (state === GAME_STATES.LEVEL_COMPLETE) {
+      return "Both cadence platforms locked! Press Enter to return to menu.";
+    }
+    if (state === GAME_STATES.GAME_OVER) {
+      return "Mechanism halted. Press Enter to return to menu.";
+    }
+
+    if (this.mainspringManager?.isSlipping) {
+      return "Mainspring slipping! Slide weight outward (down) to slow tempo and recover.";
+    }
+
+    const spring = this.mainspringManager?.all()?.[0];
+    if (spring?.state === "warning") {
+      return "Spring tension high! Avoid staying at high speed too long.";
+    }
+
+    const platforms = this.cadenceManager?.all() ?? [];
+    const unlocked = platforms.filter((p) => p.active && !p.isSynchronized);
+    if (unlocked.length === 0 && platforms.length > 0) {
+      return "All platforms synchronized!";
+    }
+
+    const syncing = unlocked.find((p) => p.syncState === "synchronized");
+    if (syncing) {
+      return "On target! Hold steady until the platform locks.";
+    }
+
+    const near = unlocked.find((p) => p.syncState === "near");
+    if (near) {
+      return "Close to target cadence. Fine-tune the weight position.";
+    }
+
+    const nextTarget = unlocked[0];
+    if (nextTarget) {
+      if (nextTarget.currentCadence < nextTarget.targetCadence) {
+        return `Slide weight inward (up) to speed up toward ${Math.round(nextTarget.targetCadence)} BPM.`;
+      }
+      return `Slide weight outward (down) to slow down toward ${Math.round(nextTarget.targetCadence)} BPM.`;
+    }
+
+    return "Drag the pendulum weight to adjust tempo.";
+  }
+
+  drawGuidancePanel(context, state) {
+    const x = 794;
+    const y = 348;
+    const width = 184;
+    const height = 132;
+    this.drawPanelFrame(context, x, y, width, height, "GUIDANCE");
+
+    const message = this.getContextualGuidance(state);
+    const words = message.split(" ");
+    const lines = [];
+    let currentLine = "";
+
+    context.save();
+    context.font = "11px Georgia, serif";
+    context.fillStyle = this.mainspringManager?.isSlipping
+      ? "#f07c65"
+      : GAME_CONFIG.colors.primaryText;
+    context.textAlign = "left";
+    context.textBaseline = "top";
+
+    const maxWidth = width - 24;
+    for (const word of words) {
+      const candidate = currentLine ? `${currentLine} ${word}` : word;
+      if (context.measureText(candidate).width > maxWidth && currentLine) {
+        lines.push(currentLine);
+        currentLine = word;
+      } else {
+        currentLine = candidate;
+      }
+    }
+    if (currentLine) {
+      lines.push(currentLine);
+    }
+
+    lines.forEach((line, index) => {
+      context.fillText(line, x + 12, y + 40 + index * 16);
+    });
     context.restore();
   }
 
