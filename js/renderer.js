@@ -18,6 +18,7 @@ export class Renderer {
       cadenceManager,
       mainspringManager,
       levelManager,
+      tutorialManager,
     } = {},
   ) {
     this.canvas = canvas;
@@ -39,6 +40,7 @@ export class Renderer {
     this.cadenceManager = cadenceManager;
     this.mainspringManager = mainspringManager;
     this.levelManager = levelManager;
+    this.tutorialManager = tutorialManager;
   }
 
   update(deltaSeconds, state) {
@@ -88,6 +90,9 @@ export class Renderer {
     }
     if (state === GAME_STATES.MENU) {
       this.drawLevelSelectOverlay(context);
+      if (this.tutorialManager?.isOpen) {
+        this.drawTutorialOverlay(context);
+      }
       return;
     }
 
@@ -557,6 +562,57 @@ export class Renderer {
     return null;
   }
 
+  getHowToPlayButtonBounds() {
+    return { x: 758, y: 92, width: 134, height: 30 };
+  }
+
+  hitTestHowToPlayButton(pointerX, pointerY) {
+    const b = this.getHowToPlayButtonBounds();
+    return (
+      pointerX >= b.x &&
+      pointerX <= b.x + b.width &&
+      pointerY >= b.y &&
+      pointerY <= b.y + b.height
+    );
+  }
+
+  getTutorialControlLayout() {
+    const panelX = 110;
+    const panelY = 74;
+    const panelW = 780;
+    const panelH = 452;
+    const footerY = panelY + panelH - 54;
+
+    return {
+      panel: { x: panelX, y: panelY, width: panelW, height: panelH },
+      close: { x: panelX + panelW - 86, y: panelY + 18, width: 68, height: 28 },
+      prev: { x: panelX + 28, y: footerY, width: 116, height: 34 },
+      back: {
+        x: GAME_CONFIG.environment.centerX - 96,
+        y: footerY,
+        width: 192,
+        height: 34,
+      },
+      next: { x: panelX + panelW - 144, y: footerY, width: 116, height: 34 },
+    };
+  }
+
+  hitTestTutorialControl(pointerX, pointerY) {
+    const layout = this.getTutorialControlLayout();
+    for (const key of ["close", "prev", "back", "next"]) {
+      const b = layout[key];
+      if (
+        pointerX >= b.x &&
+        pointerX <= b.x + b.width &&
+        pointerY >= b.y &&
+        pointerY <= b.y + b.height
+      ) {
+        return key;
+      }
+    }
+    return null;
+  }
+
   drawLevelSelectOverlay(context) {
     if (!this.levelManager) {
       return;
@@ -659,6 +715,192 @@ export class Renderer {
       "CLICK AN UNLOCKED LEVEL OR PRESS 1–8  ·  ENTER TO PLAY SELECTED LEVEL",
       GAME_CONFIG.environment.centerX,
       panelY + panelH - 30,
+    );
+
+    const howBtn = this.getHowToPlayButtonBounds();
+    context.fillStyle = "rgba(44, 38, 25, 0.95)";
+    context.strokeStyle = GAME_CONFIG.colors.brassHighlight;
+    context.lineWidth = 1.2;
+    context.beginPath();
+    context.roundRect(howBtn.x, howBtn.y, howBtn.width, howBtn.height, 6);
+    context.fill();
+    context.stroke();
+
+    context.fillStyle = GAME_CONFIG.colors.primaryText;
+    context.font = "11px Georgia, serif";
+    context.textBaseline = "middle";
+    context.fillText(
+      "HOW TO PLAY",
+      howBtn.x + howBtn.width / 2,
+      howBtn.y + howBtn.height / 2,
+    );
+    context.restore();
+  }
+
+  drawWrappedText(context, text, x, y, maxWidth, lineHeight) {
+    const words = String(text).split(" ");
+    let line = "";
+    let currentY = y;
+
+    for (const word of words) {
+      const candidate = line ? `${line} ${word}` : word;
+      if (context.measureText(candidate).width > maxWidth && line) {
+        context.fillText(line, x, currentY);
+        line = word;
+        currentY += lineHeight;
+      } else {
+        line = candidate;
+      }
+    }
+    if (line) {
+      context.fillText(line, x, currentY);
+      currentY += lineHeight;
+    }
+    return currentY;
+  }
+
+  drawTutorialButton(context, bounds, label, enabled = true, accent = false) {
+    context.save();
+    context.fillStyle = !enabled
+      ? "rgba(22, 25, 22, 0.7)"
+      : accent
+        ? "rgba(50, 44, 28, 0.96)"
+        : "rgba(32, 36, 31, 0.95)";
+    context.strokeStyle = !enabled
+      ? "rgba(83, 84, 75, 0.45)"
+      : accent
+        ? GAME_CONFIG.colors.primaryText
+        : GAME_CONFIG.colors.brass;
+    context.lineWidth = accent && enabled ? 1.5 : 1.1;
+    context.beginPath();
+    context.roundRect(bounds.x, bounds.y, bounds.width, bounds.height, 6);
+    context.fill();
+    context.stroke();
+
+    context.fillStyle = !enabled
+      ? "#656456"
+      : accent
+        ? GAME_CONFIG.colors.primaryText
+        : GAME_CONFIG.colors.brassHighlight;
+    context.font = "11px Georgia, serif";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(
+      label,
+      bounds.x + bounds.width / 2,
+      bounds.y + bounds.height / 2,
+    );
+    context.restore();
+  }
+
+  drawTutorialOverlay(context) {
+    if (!this.tutorialManager) {
+      return;
+    }
+
+    const page = this.tutorialManager.currentPage;
+    const layout = this.getTutorialControlLayout();
+    const { x: panelX, y: panelY, width: panelW, height: panelH } = layout.panel;
+
+    context.save();
+    context.fillStyle = "rgba(8, 10, 8, 0.72)";
+    context.fillRect(0, 0, GAME_CONFIG.canvas.width, GAME_CONFIG.canvas.height);
+
+    context.fillStyle = "rgba(15, 19, 15, 0.97)";
+    context.strokeStyle = GAME_CONFIG.colors.brassHighlight;
+    context.lineWidth = 1.6;
+    context.beginPath();
+    context.roundRect(panelX, panelY, panelW, panelH, 12);
+    context.fill();
+    context.stroke();
+
+    // Header
+    context.textAlign = "left";
+    context.textBaseline = "top";
+    context.fillStyle = GAME_CONFIG.colors.brassHighlight;
+    context.font = "11px Georgia, serif";
+    context.fillText(
+      `HOW TO PLAY  ·  PAGE ${this.tutorialManager.currentPageNumber} / ${this.tutorialManager.totalPages}`,
+      panelX + 28,
+      panelY + 22,
+    );
+
+    context.fillStyle = GAME_CONFIG.colors.primaryText;
+    context.font = "20px Georgia, serif";
+    context.fillText(page.title, panelX + 28, panelY + 44);
+
+    context.fillStyle = GAME_CONFIG.colors.mutedText;
+    context.font = "12px Georgia, serif";
+    context.fillText(page.subtitle, panelX + 28, panelY + 72);
+
+    context.strokeStyle = "rgba(155, 128, 80, 0.35)";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(panelX + 28, panelY + 98);
+    context.lineTo(panelX + panelW - 28, panelY + 98);
+    context.stroke();
+
+    // Body items
+    let itemY = panelY + 114;
+    const contentWidth = panelW - 76;
+    for (const item of page.items) {
+      context.fillStyle = "rgba(28, 32, 26, 0.85)";
+      context.strokeStyle = "rgba(155, 128, 80, 0.3)";
+      context.lineWidth = 1;
+      const boxHeight = page.items.length >= 5 ? 48 : 60;
+      context.beginPath();
+      context.roundRect(panelX + 28, itemY, panelW - 56, boxHeight, 6);
+      context.fill();
+      context.stroke();
+
+      context.fillStyle = GAME_CONFIG.colors.brassHighlight;
+      context.font = "12px Georgia, serif";
+      context.fillText(item.label, panelX + 40, itemY + 8);
+
+      context.fillStyle = GAME_CONFIG.colors.primaryText;
+      context.font = "11px Georgia, serif";
+      this.drawWrappedText(
+        context,
+        item.detail,
+        panelX + 40,
+        itemY + 25,
+        contentWidth,
+        14,
+      );
+      itemY += boxHeight + (page.items.length >= 5 ? 7 : 10);
+    }
+
+    // Navigation buttons
+    this.drawTutorialButton(context, layout.close, "CLOSE", true, false);
+    this.drawTutorialButton(
+      context,
+      layout.prev,
+      "PREVIOUS",
+      this.tutorialManager.canGoPrevious,
+      false,
+    );
+    this.drawTutorialButton(
+      context,
+      layout.back,
+      "BACK TO CAMPAIGN",
+      true,
+      false,
+    );
+    this.drawTutorialButton(
+      context,
+      layout.next,
+      "NEXT",
+      this.tutorialManager.canGoNext,
+      this.tutorialManager.canGoNext,
+    );
+
+    context.textAlign = "center";
+    context.fillStyle = GAME_CONFIG.colors.mutedText;
+    context.font = "10px Georgia, serif";
+    context.fillText(
+      "LEFT / RIGHT ARROWS TO NAVIGATE  ·  ESC TO CLOSE",
+      GAME_CONFIG.environment.centerX,
+      panelY + panelH - 16,
     );
     context.restore();
   }
