@@ -255,12 +255,13 @@ export class Escapement {
     return this.palletFork.activePallet;
   }
 
-  reset() {
+  reset(pendulum = null) {
     this.wheel.reset();
     this.palletFork.reset();
     this.tickCount = 0;
     this.tockCount = 0;
     this.lastEvent = null;
+    this.previousAngle = pendulum ? pendulum.angle : null;
   }
 
   trigger(eventType) {
@@ -279,9 +280,50 @@ export class Escapement {
     return true;
   }
 
-  update(deltaSeconds) {
+  processPendulum(pendulum) {
+    if (!pendulum) {
+      return null;
+    }
+
+    const currentAngle = pendulum.angle;
+    if (this.previousAngle === null) {
+      this.previousAngle = currentAngle;
+      return null;
+    }
+
+    let triggeredEvent = null;
+    const crossedLeftToRight =
+      this.previousAngle < 0 && currentAngle >= 0 && pendulum.angularVelocity > 0;
+    const crossedRightToLeft =
+      this.previousAngle > 0 && currentAngle <= 0 && pendulum.angularVelocity < 0;
+
+    if (crossedLeftToRight && this.lastEvent !== "tick") {
+      if (this.trigger("tick")) {
+        triggeredEvent = "tick";
+      }
+    } else if (crossedRightToLeft && this.lastEvent !== "tock") {
+      if (this.trigger("tock")) {
+        triggeredEvent = "tock";
+      }
+    }
+
+    if (
+      triggeredEvent &&
+      this.impulse > 0 &&
+      typeof pendulum.applyImpulse === "function" &&
+      Math.abs(pendulum.angularVelocity) < 2.2
+    ) {
+      pendulum.applyImpulse(Math.sign(pendulum.angularVelocity) * this.impulse);
+    }
+
+    this.previousAngle = currentAngle;
+    return triggeredEvent;
+  }
+
+  update(deltaSeconds, pendulum = null) {
     this.wheel.update(deltaSeconds);
     this.palletFork.update(deltaSeconds);
+    this.processPendulum(pendulum);
   }
 
   render(context) {

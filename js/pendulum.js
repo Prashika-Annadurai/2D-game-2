@@ -101,6 +101,13 @@ export class Pendulum {
     this.dragging = false;
   }
 
+  applyImpulse(deltaAngularVelocity) {
+    if (!Number.isFinite(deltaAngularVelocity) || deltaAngularVelocity === 0) {
+      return;
+    }
+    this.angularVelocity += deltaAngularVelocity;
+  }
+
   reset() {
     this.angle = this.initialAngle;
     this.angularVelocity = this.initialAngularVelocity;
