@@ -1,4 +1,11 @@
 import { GAME_CONFIG } from "./config.js";
+import {
+  drawConnectingRod,
+  drawDecorativeGear,
+  drawEngravedMarkings,
+  drawMechanicalRing,
+  drawMechanicalScrew,
+} from "./mechanical-components.js";
 
 export class Renderer {
   constructor(canvas) {
@@ -25,6 +32,7 @@ export class Renderer {
     this.drawBackground(context, width, height);
     this.drawWatchHousing(context, centerX, centerY);
     this.drawInnerRings(context, centerX, centerY);
+    this.drawDecorativeComponents(context, centerX, centerY);
     this.drawState(
       context,
       state,
@@ -178,6 +186,51 @@ export class Renderer {
     context.arc(centerX, centerY, innerPlateRadius - 7, 0, Math.PI * 2);
     context.stroke();
     context.restore();
+  }
+
+  drawDecorativeComponents(context, centerX, centerY) {
+    const { clearPlayfieldRadius } = GAME_CONFIG.environment;
+    const gearOrbitRadius = 226;
+    const screwOrbitRadius = 259;
+    const gearRadius = 17;
+    const diagonalAngles = [
+      -Math.PI * 0.75,
+      -Math.PI * 0.25,
+      Math.PI * 0.25,
+      Math.PI * 0.75,
+    ];
+
+    drawMechanicalRing(
+      context,
+      centerX,
+      centerY,
+      clearPlayfieldRadius + 14,
+      clearPlayfieldRadius + 10,
+      GAME_CONFIG.colors.steel,
+      GAME_CONFIG.colors.brass,
+      0.32,
+    );
+    drawEngravedMarkings(context, centerX, centerY, 236);
+
+    for (const angle of diagonalAngles) {
+      const directionX = Math.cos(angle);
+      const directionY = Math.sin(angle);
+      const gearX = centerX + directionX * gearOrbitRadius;
+      const gearY = centerY + directionY * gearOrbitRadius;
+      const screwX = centerX + directionX * screwOrbitRadius;
+      const screwY = centerY + directionY * screwOrbitRadius;
+
+      drawConnectingRod(
+        context,
+        centerX + directionX * (gearOrbitRadius + gearRadius - 1),
+        centerY + directionY * (gearOrbitRadius + gearRadius - 1),
+        centerX + directionX * (screwOrbitRadius - 5),
+        centerY + directionY * (screwOrbitRadius - 5),
+        3,
+      );
+      drawDecorativeGear(context, gearX, gearY, gearRadius, 0);
+      drawMechanicalScrew(context, screwX, screwY, 4.5);
+    }
   }
 
   drawState(context, state, centerX, stateY) {
