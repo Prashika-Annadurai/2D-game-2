@@ -13,3 +13,13 @@ python -m http.server 8000
 Then open `http://localhost:8000`.
 
 The canvas uses a fixed logical resolution of 1000 × 600 and scales proportionally to fit the available screen width.
+
+## Foundation modules
+
+- `js/config.js` contains the canvas, palette, timing, and state configuration.
+- `js/game.js` manages validated game-state transitions and active play time.
+- `js/renderer.js` draws the mechanical-themed placeholder and current state.
+- `js/input.js` tracks pointer, click, and keyboard input and supports cleanup.
+- `js/main.js` connects the modules with a capped-delta, fixed-step animation loop.
+
+Press **Enter** to move from the menu into the empty play state. Press **Escape** to pause or resume. These controls only exercise the state foundation; puzzle gameplay is not implemented yet.

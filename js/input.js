@@ -4,6 +4,7 @@ export class Input {
     this.pointer = { x: 0, y: 0, inside: false };
     this.pressedButtons = new Set();
     this.pressedKeys = new Set();
+    this.justPressedKeys = new Set();
     this.lastClick = null;
     this.initialized = false;
 
@@ -27,8 +28,8 @@ export class Input {
     this.canvas.addEventListener("pointerenter", this.handlePointerEnter);
     this.canvas.addEventListener("pointerleave", this.handlePointerLeave);
     this.canvas.addEventListener("pointerdown", this.handlePointerDown);
-    this.canvas.addEventListener("pointerup", this.handlePointerUp);
     this.canvas.addEventListener("click", this.handleClick);
+    window.addEventListener("pointerup", this.handlePointerUp);
     window.addEventListener("keydown", this.handleKeyDown);
     window.addEventListener("keyup", this.handleKeyUp);
     window.addEventListener("blur", this.handleWindowBlur);
@@ -44,18 +45,27 @@ export class Input {
     this.canvas.removeEventListener("pointerenter", this.handlePointerEnter);
     this.canvas.removeEventListener("pointerleave", this.handlePointerLeave);
     this.canvas.removeEventListener("pointerdown", this.handlePointerDown);
-    this.canvas.removeEventListener("pointerup", this.handlePointerUp);
     this.canvas.removeEventListener("click", this.handleClick);
+    window.removeEventListener("pointerup", this.handlePointerUp);
     window.removeEventListener("keydown", this.handleKeyDown);
     window.removeEventListener("keyup", this.handleKeyUp);
     window.removeEventListener("blur", this.handleWindowBlur);
     this.pressedButtons.clear();
     this.pressedKeys.clear();
+    this.justPressedKeys.clear();
     this.initialized = false;
+  }
+
+  consumeKeyPress(code) {
+    return this.justPressedKeys.delete(code);
   }
 
   updatePointerPosition(event) {
     const bounds = this.canvas.getBoundingClientRect();
+    if (bounds.width === 0 || bounds.height === 0) {
+      return;
+    }
+
     this.pointer.x = ((event.clientX - bounds.left) / bounds.width) * this.canvas.width;
     this.pointer.y = ((event.clientY - bounds.top) / bounds.height) * this.canvas.height;
   }
@@ -89,6 +99,9 @@ export class Input {
   }
 
   handleKeyDown(event) {
+    if (!this.pressedKeys.has(event.code)) {
+      this.justPressedKeys.add(event.code);
+    }
     this.pressedKeys.add(event.code);
   }
 
@@ -99,5 +112,6 @@ export class Input {
   handleWindowBlur() {
     this.pressedButtons.clear();
     this.pressedKeys.clear();
+    this.justPressedKeys.clear();
   }
 }

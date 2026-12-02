@@ -37,7 +37,7 @@ export class Renderer {
       height / 2,
       width * 0.62,
     );
-    gradient.addColorStop(0, "rgba(91, 77, 48, 0.17)");
+    gradient.addColorStop(0, GAME_CONFIG.colors.ambientGlow);
     gradient.addColorStop(1, GAME_CONFIG.colors.vignette);
     context.fillStyle = gradient;
     context.fillRect(0, 0, width, height);
@@ -47,13 +47,15 @@ export class Renderer {
     const outerRadius = 176;
 
     context.save();
-    context.strokeStyle = "rgba(155, 128, 80, 0.52)";
+    context.globalAlpha = 0.52;
+    context.strokeStyle = GAME_CONFIG.colors.brass;
     context.lineWidth = 1;
     context.beginPath();
     context.arc(centerX, centerY, outerRadius, 0, Math.PI * 2);
     context.stroke();
 
-    context.strokeStyle = "rgba(197, 169, 111, 0.25)";
+    context.globalAlpha = 0.25;
+    context.strokeStyle = GAME_CONFIG.colors.brassHighlight;
     context.beginPath();
     context.arc(centerX, centerY, outerRadius - 9, 0, Math.PI * 2);
     context.stroke();
@@ -65,9 +67,10 @@ export class Renderer {
       const outerMarkRadius = 163;
 
       context.lineWidth = majorMark ? 1.5 : 0.8;
+      context.globalAlpha = majorMark ? 0.56 : 0.32;
       context.strokeStyle = majorMark
-        ? "rgba(197, 169, 111, 0.56)"
-        : "rgba(155, 128, 80, 0.32)";
+        ? GAME_CONFIG.colors.brassHighlight
+        : GAME_CONFIG.colors.brass;
       context.beginPath();
       context.moveTo(
         centerX + Math.cos(angle) * innerRadius,
@@ -80,7 +83,8 @@ export class Renderer {
       context.stroke();
     }
 
-    context.strokeStyle = "rgba(155, 128, 80, 0.24)";
+    context.globalAlpha = 0.24;
+    context.strokeStyle = GAME_CONFIG.colors.brass;
     context.beginPath();
     context.arc(centerX, centerY, 76, 0, Math.PI * 2);
     context.stroke();
@@ -88,6 +92,14 @@ export class Renderer {
   }
 
   drawState(context, state, centerX, centerY) {
+    const stateHint = {
+      MENU: "PRESS ENTER TO BEGIN",
+      PLAYING: "ESC TO PAUSE",
+      PAUSED: "ENTER TO RESUME",
+      LEVEL_COMPLETE: "RETURN TO MENU",
+      GAME_OVER: "RETURN TO MENU",
+    }[state];
+
     context.save();
     context.textAlign = "center";
     context.textBaseline = "middle";
@@ -100,6 +112,10 @@ export class Renderer {
     context.font = "26px Georgia, serif";
     context.letterSpacing = "5px";
     context.fillText(state, centerX, centerY + 20);
+    context.fillStyle = GAME_CONFIG.colors.mutedText;
+    context.font = "11px Georgia, serif";
+    context.letterSpacing = "2px";
+    context.fillText(stateHint, centerX, centerY + 53);
     context.restore();
   }
 }
