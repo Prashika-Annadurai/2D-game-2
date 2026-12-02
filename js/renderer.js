@@ -9,7 +9,7 @@ import {
 } from "./mechanical-components.js";
 
 export class Renderer {
-  constructor(canvas, { gearManager, pendulum } = {}) {
+  constructor(canvas, { gearManager, pendulum, escapement } = {}) {
     this.canvas = canvas;
     this.context = canvas.getContext("2d", { alpha: false });
 
@@ -25,6 +25,7 @@ export class Renderer {
     this.gearRotations = GAME_CONFIG.animation.gearAngularSpeeds.map(() => 0);
     this.gearManager = gearManager;
     this.pendulum = pendulum;
+    this.escapement = escapement;
   }
 
   update(deltaSeconds, state) {
@@ -58,6 +59,9 @@ export class Renderer {
     this.drawDecorativeComponents(context, centerX, centerY);
     if (this.gearManager) {
       this.gearManager.render(context);
+    }
+    if (this.escapement) {
+      this.escapement.render(context);
     }
     if (this.pendulum) {
       this.pendulum.render(context);

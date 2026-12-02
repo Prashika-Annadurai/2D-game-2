@@ -1,3 +1,4 @@
+import { Escapement } from "./escapement.js";
 import { GAME_CONFIG, GAME_STATES } from "./config.js";
 import { GameManager } from "./game.js";
 import { GearManager } from "./gear-manager.js";
@@ -16,8 +17,10 @@ for (const gearConfig of GAME_CONFIG.gears) {
   gearManager.add(gearConfig);
 }
 const pendulum = new Pendulum();
+const escapement = new Escapement();
+escapement.reset(pendulum);
 
-const renderer = new Renderer(canvas, { gearManager, pendulum });
+const renderer = new Renderer(canvas, { gearManager, pendulum, escapement });
 const input = new Input(canvas);
 const game = new GameManager();
 input.initialize();
@@ -29,7 +32,10 @@ let running = false;
 
 function handleStateInput() {
   if (input.consumeKeyPress("Enter")) {
-    if (game.state === GAME_STATES.MENU || game.state === GAME_STATES.PAUSED) {
+    if (game.state === GAME_STATES.MENU) {
+      escapement.reset(pendulum);
+      game.transitionTo(GAME_STATES.PLAYING);
+    } else if (game.state === GAME_STATES.PAUSED) {
       game.transitionTo(GAME_STATES.PLAYING);
     }
   }
@@ -45,6 +51,7 @@ function handleStateInput() {
 
   if (input.consumeKeyPress("KeyR") && game.state === GAME_STATES.PLAYING) {
     pendulum.reset();
+    escapement.reset(pendulum);
   }
 }
 
@@ -98,6 +105,7 @@ function update(deltaSeconds) {
   if (game.state === GAME_STATES.PLAYING) {
     gearManager.update(deltaSeconds);
     pendulum.update(deltaSeconds);
+    escapement.update(deltaSeconds, pendulum);
   }
   renderer.update(deltaSeconds, game.state);
 }
