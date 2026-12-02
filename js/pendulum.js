@@ -1,6 +1,11 @@
 import { GAME_CONFIG } from "./config.js";
 
 const TAU = Math.PI * 2;
+const MIN_EFFECTIVE_LENGTH = 1;
+
+function clamp(value, min, max) {
+  return Math.min(Math.max(value, min), max);
+}
 
 export class Pendulum {
   constructor(options = {}) {
@@ -16,7 +21,18 @@ export class Pendulum {
     this.angularVelocity = this.initialAngularVelocity;
     this.bobRadius = config.bobRadius;
     this.armWidth = config.armWidth;
+    this.minWeightDistance = config.minWeightDistance ?? 0;
+    this.maxWeightDistance = config.maxWeightDistance ?? config.length;
+    this.initialWeightDistance = clamp(
+      config.initialWeightDistance ?? config.length,
+      this.minWeightDistance,
+      this.maxWeightDistance,
+    );
+    this.weightDistance = this.initialWeightDistance;
+    this.selected = false;
+    this.dragging = false;
     this.visual = config.visual ?? GAME_CONFIG.pendulum.visual;
+    this.weightVisual = config.weightVisual ?? GAME_CONFIG.pendulum.weightVisual;
   }
 
   get swingDirection() {
@@ -29,22 +45,73 @@ export class Pendulum {
     return "turning";
   }
 
+  get effectiveLength() {
+    return Math.max(this.weightDistance, MIN_EFFECTIVE_LENGTH);
+  }
+
+  get weightX() {
+    return this.pivotX + Math.sin(this.angle) * this.weightDistance;
+  }
+
+  get weightY() {
+    return this.pivotY + Math.cos(this.angle) * this.weightDistance;
+  }
+
   get bobX() {
-    return this.pivotX + Math.sin(this.angle) * this.length;
+    return this.weightX;
   }
 
   get bobY() {
-    return this.pivotY + Math.cos(this.angle) * this.length;
+    return this.weightY;
+  }
+
+  hitTestWeight(pointerX, pointerY) {
+    const reach = this.bobRadius + 6;
+    return Math.hypot(pointerX - this.weightX, pointerY - this.weightY) <= reach;
+  }
+
+  select() {
+    this.selected = true;
+  }
+
+  deselect() {
+    this.selected = false;
+  }
+
+  beginDrag(pointerX, pointerY) {
+    this.selected = true;
+    this.dragging = true;
+    this.dragTo(pointerX, pointerY);
+  }
+
+  dragTo(pointerX, pointerY) {
+    const directionX = Math.sin(this.angle);
+    const directionY = Math.cos(this.angle);
+    const projected =
+      (pointerX - this.pivotX) * directionX +
+      (pointerY - this.pivotY) * directionY;
+    this.weightDistance = clamp(
+      projected,
+      this.minWeightDistance,
+      this.maxWeightDistance,
+    );
+  }
+
+  endDrag() {
+    this.dragging = false;
   }
 
   reset() {
     this.angle = this.initialAngle;
     this.angularVelocity = this.initialAngularVelocity;
+    this.weightDistance = this.initialWeightDistance;
+    this.dragging = false;
+    this.selected = false;
   }
 
   update(deltaSeconds) {
     const angularAcceleration =
-      -(this.gravity / this.length) * Math.sin(this.angle);
+      -(this.gravity / this.effectiveLength) * Math.sin(this.angle);
     this.angularVelocity += angularAcceleration * deltaSeconds;
 
     if (this.damping > 0) {
@@ -62,10 +129,13 @@ export class Pendulum {
 
   render(context) {
     const { pivotX, pivotY, bobX, bobY, bobRadius, armWidth, visual } = this;
+    const armLength = Math.max(this.length, this.weightDistance);
+    const tipX = pivotX + Math.sin(this.angle) * armLength;
+    const tipY = pivotY + Math.cos(this.angle) * armLength;
 
     context.save();
 
-    const armGradient = context.createLinearGradient(pivotX, pivotY, bobX, bobY);
+    const armGradient = context.createLinearGradient(pivotX, pivotY, tipX, tipY);
     armGradient.addColorStop(0, visual.armHighlight);
     armGradient.addColorStop(0.5, visual.armColor);
     armGradient.addColorStop(1, visual.armShadow);
@@ -74,7 +144,7 @@ export class Pendulum {
     context.lineCap = "round";
     context.beginPath();
     context.moveTo(pivotX, pivotY);
-    context.lineTo(bobX, bobY);
+    context.lineTo(tipX, tipY);
     context.stroke();
 
     context.fillStyle = visual.pivotColor;
@@ -84,6 +154,16 @@ export class Pendulum {
     context.strokeStyle = visual.armHighlight;
     context.lineWidth = 1;
     context.stroke();
+
+    if (this.selected || this.dragging) {
+      context.globalAlpha = this.dragging ? 0.9 : 0.55;
+      context.strokeStyle = this.weightVisual.ringColor;
+      context.lineWidth = 2;
+      context.beginPath();
+      context.arc(bobX, bobY, bobRadius + 5, 0, TAU);
+      context.stroke();
+      context.globalAlpha = 1;
+    }
 
     const bobGradient = context.createRadialGradient(
       bobX - bobRadius * 0.35,
@@ -105,6 +185,15 @@ export class Pendulum {
     context.strokeStyle = visual.armHighlight;
     context.lineWidth = 1;
     context.stroke();
+    context.globalAlpha = 1;
+
+    if (this.dragging) {
+      context.fillStyle = this.weightVisual.labelColor;
+      context.font = "10px Georgia, serif";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText(`${Math.round(this.weightDistance)}`, bobX, bobY - bobRadius - 12);
+    }
 
     context.restore();
   }

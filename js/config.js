@@ -105,6 +105,14 @@ export const GAME_CONFIG = Object.freeze({
     damping: 0,
     bobRadius: 16,
     armWidth: 4,
+    initialWeightDistance: 70,
+    minWeightDistance: 30,
+    maxWeightDistance: 100,
+    weightVisual: Object.freeze({
+      ringColor: "#e8d8ae",
+      glowColor: "rgba(232, 216, 174, 0.55)",
+      labelColor: "#aaa080",
+    }),
     visual: Object.freeze({
       armColor: "#8a6a3c",
       armHighlight: "#c5a96f",

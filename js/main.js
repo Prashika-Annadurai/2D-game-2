@@ -36,10 +36,60 @@ function handleStateInput() {
 
   if (input.consumeKeyPress("Escape")) {
     if (game.state === GAME_STATES.PLAYING) {
+      pendulum.endDrag();
       game.transitionTo(GAME_STATES.PAUSED);
     } else if (game.state === GAME_STATES.PAUSED) {
       game.transitionTo(GAME_STATES.PLAYING);
     }
+  }
+
+  if (input.consumeKeyPress("KeyR") && game.state === GAME_STATES.PLAYING) {
+    pendulum.reset();
+  }
+}
+
+function handlePointerInput() {
+  const justPressed = input.consumeButtonPress(0);
+  const justReleased = input.consumeButtonRelease(0);
+  const pressed = input.isButtonPressed(0);
+
+  if (game.state !== GAME_STATES.PLAYING) {
+    if (pendulum.dragging) {
+      pendulum.endDrag();
+    }
+    canvas.style.cursor = "default";
+    return;
+  }
+
+  const hoveringWeight =
+    input.pointer.inside && pendulum.hitTestWeight(input.pointer.x, input.pointer.y);
+
+  if (justPressed) {
+    if (pendulum.hitTestWeight(input.pointer.x, input.pointer.y)) {
+      pendulum.beginDrag(input.pointer.x, input.pointer.y);
+    } else {
+      pendulum.deselect();
+    }
+  }
+
+  if (pendulum.dragging) {
+    if (pressed) {
+      pendulum.dragTo(input.pointer.x, input.pointer.y);
+    } else {
+      pendulum.endDrag();
+    }
+  }
+
+  if (justReleased && pendulum.dragging) {
+    pendulum.endDrag();
+  }
+
+  if (pendulum.dragging) {
+    canvas.style.cursor = "grabbing";
+  } else if (hoveringWeight) {
+    canvas.style.cursor = "grab";
+  } else {
+    canvas.style.cursor = "default";
   }
 }
 
@@ -62,6 +112,7 @@ function frame(timestamp) {
   }
 
   handleStateInput();
+  handlePointerInput();
 
   if (lastFrameTimestamp === null) {
     lastFrameTimestamp = timestamp;

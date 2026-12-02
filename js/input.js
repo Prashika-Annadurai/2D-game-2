@@ -3,6 +3,8 @@ export class Input {
     this.canvas = canvas;
     this.pointer = { x: 0, y: 0, inside: false };
     this.pressedButtons = new Set();
+    this.justPressedButtons = new Set();
+    this.justReleasedButtons = new Set();
     this.pressedKeys = new Set();
     this.justPressedKeys = new Set();
     this.lastClick = null;
@@ -51,6 +53,8 @@ export class Input {
     window.removeEventListener("keyup", this.handleKeyUp);
     window.removeEventListener("blur", this.handleWindowBlur);
     this.pressedButtons.clear();
+    this.justPressedButtons.clear();
+    this.justReleasedButtons.clear();
     this.pressedKeys.clear();
     this.justPressedKeys.clear();
     this.initialized = false;
@@ -58,6 +62,18 @@ export class Input {
 
   consumeKeyPress(code) {
     return this.justPressedKeys.delete(code);
+  }
+
+  isButtonPressed(button) {
+    return this.pressedButtons.has(button);
+  }
+
+  consumeButtonPress(button) {
+    return this.justPressedButtons.delete(button);
+  }
+
+  consumeButtonRelease(button) {
+    return this.justReleasedButtons.delete(button);
   }
 
   updatePointerPosition(event) {
@@ -85,12 +101,17 @@ export class Input {
 
   handlePointerDown(event) {
     this.updatePointerPosition(event);
+    if (!this.pressedButtons.has(event.button)) {
+      this.justPressedButtons.add(event.button);
+    }
     this.pressedButtons.add(event.button);
   }
 
   handlePointerUp(event) {
     this.updatePointerPosition(event);
-    this.pressedButtons.delete(event.button);
+    if (this.pressedButtons.delete(event.button)) {
+      this.justReleasedButtons.add(event.button);
+    }
   }
 
   handleClick(event) {
@@ -111,6 +132,8 @@ export class Input {
 
   handleWindowBlur() {
     this.pressedButtons.clear();
+    this.justPressedButtons.clear();
+    this.justReleasedButtons.clear();
     this.pressedKeys.clear();
     this.justPressedKeys.clear();
   }
