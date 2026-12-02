@@ -4,6 +4,8 @@ import { GAME_CONFIG, GAME_STATES } from "./config.js";
 import { GameManager } from "./game.js";
 import { GearManager } from "./gear-manager.js";
 import { Input } from "./input.js";
+import { CAMPAIGN_LEVELS } from "./levels.js";
+import { LevelManager } from "./level-manager.js";
 import { MainspringManager } from "./mainspring.js";
 import { Pendulum } from "./pendulum.js";
 import { Renderer } from "./renderer.js";
@@ -23,15 +25,9 @@ for (const [gearAId, gearBId] of GAME_CONFIG.gearCouplings.links) {
 }
 const pendulum = new Pendulum();
 const escapement = new Escapement();
-escapement.reset(pendulum);
 const cadenceManager = new CadenceManager();
-for (const platformConfig of GAME_CONFIG.platforms) {
-  cadenceManager.add(platformConfig);
-}
 const mainspringManager = new MainspringManager();
-for (const springConfig of GAME_CONFIG.mainsprings) {
-  mainspringManager.add(springConfig);
-}
+const levelManager = new LevelManager(CAMPAIGN_LEVELS);
 
 const renderer = new Renderer(canvas, {
   gearManager,
@@ -39,6 +35,7 @@ const renderer = new Renderer(canvas, {
   escapement,
   cadenceManager,
   mainspringManager,
+  levelManager,
 });
 const input = new Input(canvas);
 const game = new GameManager();
@@ -49,25 +46,80 @@ let lastFrameTimestamp = null;
 let accumulatorMs = 0;
 let running = false;
 
-function resetMechanism() {
-  pendulum.reset();
+function loadLevel(levelConfig) {
+  if (!levelConfig) {
+    return;
+  }
+
+  pendulum.configure(levelConfig.pendulum ?? {});
   gearManager.reset();
   escapement.reset(pendulum);
-  cadenceManager.reset();
-  mainspringManager.reset();
+
+  cadenceManager.clear();
+  const basePlatform = GAME_CONFIG.platforms[0] ?? {};
+  for (const platformConfig of levelConfig.platforms ?? []) {
+    cadenceManager.add({
+      ...basePlatform,
+      ...platformConfig,
+    });
+  }
+
+  mainspringManager.clear();
+  const baseSpring = GAME_CONFIG.mainsprings[0] ?? {};
+  mainspringManager.add({
+    ...baseSpring,
+    ...(levelConfig.mainspring ?? {}),
+  });
 }
 
+function resetMechanism() {
+  loadLevel(levelManager.getCurrentLevel());
+}
+
+loadLevel(levelManager.getCurrentLevel());
+
 function handleStateInput() {
+  if (game.state === GAME_STATES.MENU) {
+    for (let id = 1; id <= levelManager.totalLevels; id += 1) {
+      if (input.consumeKeyPress(`Digit${id}`) && levelManager.isUnlocked(id)) {
+        levelManager.selectLevel(id);
+        resetMechanism();
+        game.transitionTo(GAME_STATES.PLAYING);
+        return;
+      }
+    }
+  }
+
   if (input.consumeKeyPress("Enter")) {
     if (game.state === GAME_STATES.MENU) {
       resetMechanism();
       game.transitionTo(GAME_STATES.PLAYING);
     } else if (game.state === GAME_STATES.PAUSED) {
       game.transitionTo(GAME_STATES.PLAYING);
-    } else if (
+    } else if (game.state === GAME_STATES.LEVEL_COMPLETE) {
+      const nextLevel = levelManager.advanceToNextLevel();
+      if (nextLevel) {
+        game.transitionTo(GAME_STATES.MENU);
+        loadLevel(nextLevel);
+        game.transitionTo(GAME_STATES.PLAYING);
+      } else {
+        game.transitionTo(GAME_STATES.MENU);
+      }
+    } else if (game.state === GAME_STATES.GAME_OVER) {
+      game.transitionTo(GAME_STATES.MENU);
+    }
+  }
+
+  if (input.consumeKeyPress("KeyM")) {
+    if (
+      game.state === GAME_STATES.PLAYING ||
+      game.state === GAME_STATES.PAUSED ||
       game.state === GAME_STATES.LEVEL_COMPLETE ||
       game.state === GAME_STATES.GAME_OVER
     ) {
+      pendulum.endDrag();
+      pendulum.setHovered(false);
+      pendulum.deselect();
       game.transitionTo(GAME_STATES.MENU);
     }
   }
@@ -91,6 +143,29 @@ function handlePointerInput() {
   const justPressed = input.consumeButtonPress(0);
   const justReleased = input.consumeButtonRelease(0);
   const pressed = input.isButtonPressed(0);
+
+  if (game.state === GAME_STATES.MENU) {
+    if (pendulum.dragging) {
+      pendulum.endDrag();
+    }
+    pendulum.setHovered(false);
+    pendulum.deselect();
+
+    const hoveredLevel = input.pointer.inside
+      ? renderer.hitTestLevelCard(input.pointer.x, input.pointer.y)
+      : null;
+    const canEnterHovered = Boolean(
+      hoveredLevel && levelManager.isUnlocked(hoveredLevel.id),
+    );
+    canvas.style.cursor = canEnterHovered ? "pointer" : "default";
+
+    if (justPressed && canEnterHovered) {
+      levelManager.selectLevel(hoveredLevel.id);
+      resetMechanism();
+      game.transitionTo(GAME_STATES.PLAYING);
+    }
+    return;
+  }
 
   if (game.state !== GAME_STATES.PLAYING) {
     if (pendulum.dragging) {
@@ -160,6 +235,8 @@ function update(deltaSeconds) {
     );
     if (!isSlipping && cadenceManager.allSynchronized) {
       pendulum.endDrag();
+      pendulum.setHovered(false);
+      levelManager.completeCurrentLevel();
       game.transitionTo(GAME_STATES.LEVEL_COMPLETE);
     }
   }

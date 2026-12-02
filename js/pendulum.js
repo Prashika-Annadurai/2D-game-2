@@ -113,6 +113,23 @@ export class Pendulum {
     this.angularVelocity += deltaAngularVelocity;
   }
 
+  configure(options = {}) {
+    if (options.minWeightDistance != null) {
+      this.minWeightDistance = options.minWeightDistance;
+    }
+    if (options.maxWeightDistance != null) {
+      this.maxWeightDistance = options.maxWeightDistance;
+    }
+    if (options.initialWeightDistance != null) {
+      this.initialWeightDistance = clamp(
+        options.initialWeightDistance,
+        this.minWeightDistance,
+        this.maxWeightDistance,
+      );
+    }
+    this.reset();
+  }
+
   reset() {
     this.angle = this.initialAngle;
     this.angularVelocity = this.initialAngularVelocity;

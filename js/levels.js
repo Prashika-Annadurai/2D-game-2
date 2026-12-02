@@ -148,7 +148,7 @@ export const CAMPAIGN_LEVELS = Object.freeze([
         height: 18,
         sourceGearId: "puzzle-ring",
         gearRatio: 12 / 16,
-        targetCadence: 45,
+        targetCadence: 42,
         tolerance: 3.0,
         stabilityDuration: 1.5,
         decayRate: 1.25,

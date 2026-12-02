@@ -11,7 +11,14 @@ import {
 export class Renderer {
   constructor(
     canvas,
-    { gearManager, pendulum, escapement, cadenceManager, mainspringManager } = {},
+    {
+      gearManager,
+      pendulum,
+      escapement,
+      cadenceManager,
+      mainspringManager,
+      levelManager,
+    } = {},
   ) {
     this.canvas = canvas;
     this.context = canvas.getContext("2d", { alpha: false });
@@ -31,6 +38,7 @@ export class Renderer {
     this.escapement = escapement;
     this.cadenceManager = cadenceManager;
     this.mainspringManager = mainspringManager;
+    this.levelManager = levelManager;
   }
 
   update(deltaSeconds, state) {
@@ -81,6 +89,11 @@ export class Renderer {
     this.drawMechanismPanel(context, state, activePlayTimeSeconds);
     this.drawCadencePanel(context);
     this.drawGuidancePanel(context, state);
+    if (state === GAME_STATES.MENU) {
+      this.drawLevelSelectOverlay(context);
+    } else if (state === GAME_STATES.LEVEL_COMPLETE) {
+      this.drawLevelCompleteOverlay(context, activePlayTimeSeconds);
+    }
     this.drawState(
       context,
       state,
@@ -448,10 +461,11 @@ export class Renderer {
     const x = 794;
     const y = 115;
     const width = 184;
-    const height = 220;
+    const platforms = this.cadenceManager.all();
+    const rowSpacing = platforms.length >= 3 ? 52 : 68;
+    const height = Math.max(160, 82 + platforms.length * rowSpacing);
     this.drawPanelFrame(context, x, y, width, height, "CADENCE TARGETS");
 
-    const platforms = this.cadenceManager.all();
     let lockedCount = 0;
 
     context.save();
@@ -462,8 +476,8 @@ export class Renderer {
       if (platform.isSynchronized) {
         lockedCount += 1;
       }
-      const rowY = y + 42 + idx * 68;
-      const name = platform.id === "left-cadence" ? "LEFT RING" : "RIGHT OUTPUT";
+      const rowY = y + 40 + idx * rowSpacing;
+      const name = platform.label;
       const statusColor = platform.isSynchronized
         ? "#9ee69a"
         : platform.syncState === "synchronized"
@@ -481,7 +495,7 @@ export class Renderer {
       context.fillText(
         `${Math.round(platform.currentCadence)} / ${Math.round(platform.targetCadence)} BPM`,
         x + 12,
-        rowY + 14,
+        rowY + 13,
       );
 
       context.textAlign = "right";
@@ -490,27 +504,223 @@ export class Renderer {
       context.textAlign = "left";
 
       context.fillStyle = "rgba(83, 84, 75, 0.5)";
-      context.fillRect(x + 12, rowY + 34, width - 24, 5);
+      context.fillRect(x + 12, rowY + 30, width - 24, 5);
       context.fillStyle = statusColor;
-      context.fillRect(x + 12, rowY + 34, (width - 24) * platform.progressRatio, 5);
+      context.fillRect(x + 12, rowY + 30, (width - 24) * platform.progressRatio, 5);
     });
 
     context.fillStyle = GAME_CONFIG.colors.primaryText;
     context.font = "11px Georgia, serif";
-    context.fillText(`LOCKED: ${lockedCount} / ${platforms.length}`, x + 12, y + 186);
+    context.fillText(`LOCKED: ${lockedCount} / ${platforms.length}`, x + 12, y + height - 24);
 
     context.restore();
   }
 
+  getLevelCardLayout() {
+    const levels = this.levelManager?.allLevels ?? [];
+    const cols = 4;
+    const cardW = 124;
+    const cardH = 84;
+    const gap = 12;
+    const totalW = cols * cardW + (cols - 1) * gap;
+    const startX = GAME_CONFIG.environment.centerX - totalW / 2;
+    const startY = 224;
+
+    return levels.map((level, index) => {
+      const col = index % cols;
+      const row = Math.floor(index / cols);
+      return {
+        level,
+        x: startX + col * (cardW + gap),
+        y: startY + row * (cardH + gap),
+        width: cardW,
+        height: cardH,
+      };
+    });
+  }
+
+  hitTestLevelCard(pointerX, pointerY) {
+    for (const card of this.getLevelCardLayout()) {
+      if (
+        pointerX >= card.x &&
+        pointerX <= card.x + card.width &&
+        pointerY >= card.y &&
+        pointerY <= card.y + card.height
+      ) {
+        return card.level;
+      }
+    }
+    return null;
+  }
+
+  drawLevelSelectOverlay(context) {
+    if (!this.levelManager) {
+      return;
+    }
+
+    const panelX = 216;
+    const panelY = 152;
+    const panelW = 568;
+    const panelH = 300;
+    const cards = this.getLevelCardLayout();
+
+    context.save();
+    context.fillStyle = "rgba(13, 17, 13, 0.92)";
+    context.strokeStyle = GAME_CONFIG.colors.brass;
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.roundRect(panelX, panelY, panelW, panelH, 10);
+    context.fill();
+    context.stroke();
+
+    context.textAlign = "center";
+    context.textBaseline = "top";
+    context.fillStyle = GAME_CONFIG.colors.primaryText;
+    context.font = "15px Georgia, serif";
+    context.fillText("POCKET WATCH CAMPAIGN", GAME_CONFIG.environment.centerX, panelY + 18);
+
+    context.fillStyle = GAME_CONFIG.colors.mutedText;
+    context.font = "10px Georgia, serif";
+    context.fillText(
+      `PROGRESS: ${this.levelManager.completedCount} / ${this.levelManager.totalLevels} LEVELS COMPLETED`,
+      GAME_CONFIG.environment.centerX,
+      panelY + 42,
+    );
+
+    for (const card of cards) {
+      const { level, x, y, width, height } = card;
+      const unlocked = this.levelManager.isUnlocked(level.id);
+      const completed = this.levelManager.isCompleted(level.id);
+      const selected = this.levelManager.currentLevelId === level.id;
+
+      context.fillStyle = !unlocked
+        ? "rgba(22, 25, 22, 0.8)"
+        : completed
+          ? "rgba(34, 52, 36, 0.9)"
+          : "rgba(38, 34, 24, 0.92)";
+      context.strokeStyle = selected && unlocked
+        ? GAME_CONFIG.colors.primaryText
+        : completed
+          ? "#8fc48a"
+          : unlocked
+            ? GAME_CONFIG.colors.brass
+            : "rgba(83, 84, 75, 0.45)";
+      context.lineWidth = selected && unlocked ? 2 : 1.1;
+
+      context.beginPath();
+      context.roundRect(x, y, width, height, 6);
+      context.fill();
+      context.stroke();
+
+      context.textAlign = "left";
+      context.fillStyle = unlocked ? GAME_CONFIG.colors.brassHighlight : "#6b6a5b";
+      context.font = "10px Georgia, serif";
+      context.fillText(`LEVEL ${String(level.id).padStart(2, "0")}`, x + 9, y + 9);
+
+      context.fillStyle = unlocked ? GAME_CONFIG.colors.primaryText : "#7c7a69";
+      context.font = "11px Georgia, serif";
+      context.fillText(level.name, x + 9, y + 27, width - 18);
+
+      context.fillStyle = unlocked ? GAME_CONFIG.colors.mutedText : "#5e5d50";
+      context.font = "9px Georgia, serif";
+      context.fillText(level.difficulty, x + 9, y + 46);
+
+      context.fillStyle = completed
+        ? "#9ee69a"
+        : unlocked
+          ? "#e3b25d"
+          : "#6b6a5b";
+      context.font = "9px Georgia, serif";
+      context.fillText(
+        completed ? "COMPLETED" : unlocked ? "UNLOCKED" : "LOCKED",
+        x + 9,
+        y + 64,
+      );
+    }
+
+    context.textAlign = "center";
+    context.fillStyle = GAME_CONFIG.colors.mutedText;
+    context.font = "10px Georgia, serif";
+    context.fillText(
+      "CLICK AN UNLOCKED LEVEL OR PRESS 1–8 · ENTER TO PLAY",
+      GAME_CONFIG.environment.centerX,
+      panelY + panelH - 24,
+    );
+    context.restore();
+  }
+
+  drawLevelCompleteOverlay(context, activePlayTimeSeconds) {
+    const level = this.levelManager?.getCurrentLevel();
+    const campaignDone = Boolean(this.levelManager?.isCampaignComplete);
+    const hasNext = level && level.id < (this.levelManager?.totalLevels ?? 8);
+
+    const panelX = 275;
+    const panelY = 200;
+    const panelW = 450;
+    const panelH = 200;
+
+    context.save();
+    context.fillStyle = "rgba(13, 17, 13, 0.92)";
+    context.strokeStyle = "#9ee69a";
+    context.lineWidth = 1.6;
+    context.beginPath();
+    context.roundRect(panelX, panelY, panelW, panelH, 10);
+    context.fill();
+    context.stroke();
+
+    context.textAlign = "center";
+    context.textBaseline = "top";
+    context.fillStyle = "#9ee69a";
+    context.font = "16px Georgia, serif";
+    context.fillText(
+      campaignDone ? "CAMPAIGN COMPLETE!" : `LEVEL ${level?.id ?? ""} COMPLETE`,
+      GAME_CONFIG.environment.centerX,
+      panelY + 26,
+    );
+
+    context.fillStyle = GAME_CONFIG.colors.primaryText;
+    context.font = "14px Georgia, serif";
+    context.fillText(
+      level ? level.name : "",
+      GAME_CONFIG.environment.centerX,
+      panelY + 58,
+    );
+
+    context.fillStyle = GAME_CONFIG.colors.mutedText;
+    context.font = "11px Georgia, serif";
+    context.fillText(
+      `Time: ${activePlayTimeSeconds.toFixed(1)}s  ·  Progress: ${this.levelManager?.completedCount ?? 0} / ${this.levelManager?.totalLevels ?? 8}`,
+      GAME_CONFIG.environment.centerX,
+      panelY + 90,
+    );
+
+    context.fillStyle = GAME_CONFIG.colors.brassHighlight;
+    context.font = "11px Georgia, serif";
+    context.fillText(
+      hasNext
+        ? "PRESS ENTER FOR NEXT LEVEL  ·  M FOR LEVEL SELECT"
+        : "ALL 8 LEVELS MASTERED! PRESS ENTER FOR LEVEL SELECT",
+      GAME_CONFIG.environment.centerX,
+      panelY + 142,
+    );
+    context.restore();
+  }
+
   getContextualGuidance(state) {
+    const level = this.levelManager?.getCurrentLevel();
     if (state === GAME_STATES.MENU) {
-      return "Press Enter to begin. Drag the pendulum weight to tune tempo and lock both platforms.";
+      return level
+        ? `${level.name}: ${level.description}`
+        : "Select an unlocked level to begin.";
     }
     if (state === GAME_STATES.PAUSED) {
-      return "Simulation paused. Press Enter or Escape to resume.";
+      return "Simulation paused. Press Enter or Esc to resume, or M for menu.";
     }
     if (state === GAME_STATES.LEVEL_COMPLETE) {
-      return "Both cadence platforms locked! Press Enter to return to menu.";
+      if (this.levelManager?.isCampaignComplete) {
+        return "Campaign complete! All 8 levels mastered. Press Enter for menu.";
+      }
+      return "Level complete! Press Enter for next level or M for level select.";
     }
     if (state === GAME_STATES.GAME_OVER) {
       return "Mechanism halted. Press Enter to return to menu.";
@@ -554,7 +764,10 @@ export class Renderer {
 
   drawGuidancePanel(context, state) {
     const x = 794;
-    const y = 348;
+    const platforms = this.cadenceManager?.all() ?? [];
+    const cadenceBottom =
+      115 + Math.max(160, 82 + platforms.length * (platforms.length >= 3 ? 52 : 68));
+    const y = cadenceBottom + 14;
     const width = 184;
     const height = 132;
     this.drawPanelFrame(context, x, y, width, height, "GUIDANCE");
@@ -593,11 +806,16 @@ export class Renderer {
   }
 
   drawState(context, state, centerX, stateY) {
+    const level = this.levelManager?.getCurrentLevel();
+    const title =
+      state === GAME_STATES.PLAYING && level
+        ? `LEVEL ${level.id} · ${level.name.toUpperCase()}`
+        : state;
     const stateHint = {
-      MENU: "PRESS ENTER TO BEGIN",
-      PLAYING: "ESC TO PAUSE | R TO RESET",
-      PAUSED: "ENTER TO RESUME",
-      LEVEL_COMPLETE: "PRESS ENTER FOR MENU",
+      MENU: "SELECT LEVEL OR PRESS ENTER",
+      PLAYING: "ESC PAUSE · R RESET · M MENU",
+      PAUSED: "ENTER RESUME · M MENU",
+      LEVEL_COMPLETE: "ENTER CONTINUE · M MENU",
       GAME_OVER: "PRESS ENTER FOR MENU",
     }[state];
 
@@ -607,7 +825,7 @@ export class Renderer {
     context.fillStyle = GAME_CONFIG.colors.primaryText;
     context.font = "15px Georgia, serif";
     context.letterSpacing = "3px";
-    context.fillText(state, centerX, stateY);
+    context.fillText(title, centerX, stateY);
     context.fillStyle = GAME_CONFIG.colors.mutedText;
     context.font = "8px Georgia, serif";
     context.letterSpacing = "1px";

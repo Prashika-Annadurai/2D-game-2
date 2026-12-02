@@ -12,6 +12,7 @@ export const PLATFORM_SYNC_STATES = Object.freeze({
 export class CadencePlatform {
   constructor(options = {}) {
     this.id = options.id ?? "platform";
+    this.label = options.label ?? this.id.toUpperCase();
     this.x = options.x ?? 400;
     this.y = options.y ?? 415;
     this.width = options.width ?? 96;
