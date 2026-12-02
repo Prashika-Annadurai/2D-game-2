@@ -75,6 +75,7 @@ function handleStateInput() {
   if (input.consumeKeyPress("Escape")) {
     if (game.state === GAME_STATES.PLAYING) {
       pendulum.endDrag();
+      pendulum.setHovered(false);
       game.transitionTo(GAME_STATES.PAUSED);
     } else if (game.state === GAME_STATES.PAUSED) {
       game.transitionTo(GAME_STATES.PLAYING);
@@ -95,12 +96,15 @@ function handlePointerInput() {
     if (pendulum.dragging) {
       pendulum.endDrag();
     }
+    pendulum.setHovered(false);
+    pendulum.deselect();
     canvas.style.cursor = "default";
     return;
   }
 
   const hoveringWeight =
     input.pointer.inside && pendulum.hitTestWeight(input.pointer.x, input.pointer.y);
+  pendulum.setHovered(hoveringWeight);
 
   if (justPressed) {
     if (pendulum.hitTestWeight(input.pointer.x, input.pointer.y)) {

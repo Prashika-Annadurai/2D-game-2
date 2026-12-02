@@ -29,6 +29,7 @@ export class Pendulum {
       this.maxWeightDistance,
     );
     this.weightDistance = this.initialWeightDistance;
+    this.hovered = false;
     this.selected = false;
     this.dragging = false;
     this.visual = config.visual ?? GAME_CONFIG.pendulum.visual;
@@ -68,6 +69,10 @@ export class Pendulum {
   hitTestWeight(pointerX, pointerY) {
     const reach = this.bobRadius + 6;
     return Math.hypot(pointerX - this.weightX, pointerY - this.weightY) <= reach;
+  }
+
+  setHovered(isHovered) {
+    this.hovered = Boolean(isHovered);
   }
 
   select() {
@@ -112,6 +117,7 @@ export class Pendulum {
     this.angle = this.initialAngle;
     this.angularVelocity = this.initialAngularVelocity;
     this.weightDistance = this.initialWeightDistance;
+    this.hovered = false;
     this.dragging = false;
     this.selected = false;
   }
@@ -154,6 +160,37 @@ export class Pendulum {
     context.lineTo(tipX, tipY);
     context.stroke();
 
+    if (this.hovered || this.selected || this.dragging) {
+      const sinA = Math.sin(this.angle);
+      const cosA = Math.cos(this.angle);
+      const minX = pivotX + sinA * this.minWeightDistance;
+      const minY = pivotY + cosA * this.minWeightDistance;
+      const maxX = pivotX + sinA * this.maxWeightDistance;
+      const maxY = pivotY + cosA * this.maxWeightDistance;
+
+      context.save();
+      context.strokeStyle = this.weightVisual.ringColor;
+      context.globalAlpha = this.dragging ? 0.5 : 0.3;
+      context.lineWidth = 2;
+      context.setLineDash([3, 3]);
+      context.beginPath();
+      context.moveTo(minX, minY);
+      context.lineTo(maxX, maxY);
+      context.stroke();
+      context.setLineDash([]);
+
+      // Range end caps
+      const perpX = cosA * 5;
+      const perpY = -sinA * 5;
+      context.beginPath();
+      context.moveTo(minX - perpX, minY - perpY);
+      context.lineTo(minX + perpX, minY + perpY);
+      context.moveTo(maxX - perpX, maxY - perpY);
+      context.lineTo(maxX + perpX, maxY + perpY);
+      context.stroke();
+      context.restore();
+    }
+
     context.fillStyle = visual.pivotColor;
     context.beginPath();
     context.arc(pivotX, pivotY, armWidth * 1.4, 0, TAU);
@@ -162,10 +199,10 @@ export class Pendulum {
     context.lineWidth = 1;
     context.stroke();
 
-    if (this.selected || this.dragging) {
-      context.globalAlpha = this.dragging ? 0.9 : 0.55;
+    if (this.hovered || this.selected || this.dragging) {
+      context.globalAlpha = this.dragging ? 0.92 : this.selected ? 0.65 : 0.4;
       context.strokeStyle = this.weightVisual.ringColor;
-      context.lineWidth = 2;
+      context.lineWidth = this.dragging ? 2.2 : 1.6;
       context.beginPath();
       context.arc(bobX, bobY, bobRadius + 5, 0, TAU);
       context.stroke();
@@ -194,12 +231,16 @@ export class Pendulum {
     context.stroke();
     context.globalAlpha = 1;
 
-    if (this.dragging) {
+    if (this.hovered || this.selected || this.dragging) {
       context.fillStyle = this.weightVisual.labelColor;
       context.font = "10px Georgia, serif";
       context.textAlign = "center";
       context.textBaseline = "middle";
-      context.fillText(`${Math.round(this.weightDistance)}`, bobX, bobY - bobRadius - 12);
+      context.fillText(
+        `W: ${Math.round(this.weightDistance)}`,
+        bobX,
+        bobY - bobRadius - 13,
+      );
     }
 
     context.restore();
