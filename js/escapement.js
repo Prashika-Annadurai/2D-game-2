@@ -37,6 +37,7 @@ export class EscapeWheel {
     this.startAngle = 0;
     this.targetAngle = 0;
     this.stepElapsed = 0;
+    this.lastDeltaAngle = 0;
     this.state = "locked";
   }
 
@@ -50,9 +51,11 @@ export class EscapeWheel {
 
   update(deltaSeconds) {
     if (this.state !== "releasing") {
+      this.lastDeltaAngle = 0;
       return;
     }
 
+    const previousAngle = this.angle;
     this.stepElapsed += deltaSeconds;
     const progress = Math.min(this.stepElapsed / this.stepDuration, 1);
     const eased = 1 - Math.pow(1 - progress, 3);
@@ -62,6 +65,7 @@ export class EscapeWheel {
       this.angle = this.targetAngle;
       this.state = "locked";
     }
+    this.lastDeltaAngle = this.angle - previousAngle;
   }
 
   render(context) {
@@ -253,6 +257,10 @@ export class Escapement {
 
   get activePallet() {
     return this.palletFork.activePallet;
+  }
+
+  get lastWheelDelta() {
+    return this.wheel.lastDeltaAngle;
   }
 
   reset(pendulum = null) {

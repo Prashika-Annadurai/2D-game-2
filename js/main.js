@@ -16,6 +16,9 @@ const gearManager = new GearManager();
 for (const gearConfig of GAME_CONFIG.gears) {
   gearManager.add(gearConfig);
 }
+for (const [gearAId, gearBId] of GAME_CONFIG.gearCouplings.links) {
+  gearManager.connect(gearAId, gearBId);
+}
 const pendulum = new Pendulum();
 const escapement = new Escapement();
 escapement.reset(pendulum);
@@ -106,6 +109,12 @@ function update(deltaSeconds) {
     gearManager.update(deltaSeconds);
     pendulum.update(deltaSeconds);
     escapement.update(deltaSeconds, pendulum);
+    gearManager.propagateFromSource(
+      escapement.wheel,
+      escapement.lastWheelDelta,
+      deltaSeconds,
+      GAME_CONFIG.gearCouplings.escapementTargets,
+    );
   }
   renderer.update(deltaSeconds, game.state);
 }
