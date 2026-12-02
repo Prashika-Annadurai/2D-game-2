@@ -103,6 +103,104 @@ export class Mainspring {
       this.state = MAINSPRING_STATES.NORMAL;
     }
   }
+
+  render(context) {
+    if (!this.active) {
+      return;
+    }
+
+    const { x, y, radius, coilCount, coilSpacing } = this;
+    const palette = {
+      [MAINSPRING_STATES.NORMAL]: {
+        coil: "#9b8050",
+        ring: "#6f6a56",
+        arc: "#c5a96f",
+        label: "#aaa080",
+        text: `SPRING ${Math.round(this.tension)}%`,
+      },
+      [MAINSPRING_STATES.WARNING]: {
+        coil: "#d99b48",
+        ring: "#c5a96f",
+        arc: "#e3b25d",
+        label: "#e3b25d",
+        text: `HIGH TENSION ${Math.round(this.tension)}%`,
+      },
+      [MAINSPRING_STATES.SLIPPING]: {
+        coil: "#d95b43",
+        ring: "#e88d4f",
+        arc: "#d95b43",
+        label: "#f07c65",
+        text: "SLIPPING! SLOW DOWN",
+      },
+      [MAINSPRING_STATES.RECOVERING]: {
+        coil: "#8fc48a",
+        ring: "#9b8050",
+        arc: "#8fc48a",
+        label: "#aee8a8",
+        text: `RECOVERING ${Math.round(this.tension)}%`,
+      },
+    }[this.state];
+
+    context.save();
+
+    // Barrel housing
+    context.fillStyle = "#141814";
+    context.strokeStyle = palette.ring;
+    context.lineWidth = this.isSlipping ? 2 : 1.3;
+    context.beginPath();
+    context.arc(x, y, radius, 0, TAU);
+    context.fill();
+    context.stroke();
+
+    // Spiral mainspring coils
+    const maxCoilRadius = radius - 5;
+    const effectiveSpacing = this.isSlipping
+      ? coilSpacing * 1.15
+      : coilSpacing * (1 - this.tensionRatio * 0.2);
+    const steps = coilCount * 24;
+    context.strokeStyle = palette.coil;
+    context.lineWidth = 1.6;
+    context.beginPath();
+    for (let i = 0; i <= steps; i += 1) {
+      const t = i / steps;
+      const theta = this.coilAngle + t * coilCount * TAU;
+      const r = Math.min(maxCoilRadius, 3.5 + t * coilCount * effectiveSpacing);
+      const px = x + Math.cos(theta) * r;
+      const py = y + Math.sin(theta) * r;
+      if (i === 0) {
+        context.moveTo(px, py);
+      } else {
+        context.lineTo(px, py);
+      }
+    }
+    context.stroke();
+
+    // Center arbor
+    context.fillStyle = "#c5a96f";
+    context.beginPath();
+    context.arc(x, y, 3.5, 0, TAU);
+    context.fill();
+
+    // Outer tension gauge arc
+    if (this.tensionRatio > 0) {
+      const startAngle = -Math.PI / 2;
+      const endAngle = startAngle + this.tensionRatio * TAU;
+      context.strokeStyle = palette.arc;
+      context.lineWidth = 2.6;
+      context.beginPath();
+      context.arc(x, y, radius + 4, startAngle, endAngle);
+      context.stroke();
+    }
+
+    // Status label below mainspring barrel
+    context.textAlign = "center";
+    context.textBaseline = "top";
+    context.fillStyle = palette.label;
+    context.font = "9px Georgia, serif";
+    context.fillText(palette.text, x, y + radius + 8);
+
+    context.restore();
+  }
 }
 
 export class MainspringManager {
@@ -154,6 +252,12 @@ export class MainspringManager {
   update(deltaSeconds, escapementCadenceBpm = 0) {
     for (const spring of this.#springs.values()) {
       spring.update(deltaSeconds, escapementCadenceBpm);
+    }
+  }
+
+  render(context) {
+    for (const spring of this.#springs.values()) {
+      spring.render(context);
     }
   }
 }

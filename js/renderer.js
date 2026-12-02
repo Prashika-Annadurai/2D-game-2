@@ -9,7 +9,10 @@ import {
 } from "./mechanical-components.js";
 
 export class Renderer {
-  constructor(canvas, { gearManager, pendulum, escapement, cadenceManager } = {}) {
+  constructor(
+    canvas,
+    { gearManager, pendulum, escapement, cadenceManager, mainspringManager } = {},
+  ) {
     this.canvas = canvas;
     this.context = canvas.getContext("2d", { alpha: false });
 
@@ -27,6 +30,7 @@ export class Renderer {
     this.pendulum = pendulum;
     this.escapement = escapement;
     this.cadenceManager = cadenceManager;
+    this.mainspringManager = mainspringManager;
   }
 
   update(deltaSeconds, state) {
@@ -64,6 +68,9 @@ export class Renderer {
     }
     if (this.escapement) {
       this.escapement.render(context);
+    }
+    if (this.mainspringManager) {
+      this.mainspringManager.render(context);
     }
     if (this.cadenceManager) {
       this.cadenceManager.render(context);

@@ -38,6 +38,7 @@ const renderer = new Renderer(canvas, {
   pendulum,
   escapement,
   cadenceManager,
+  mainspringManager,
 });
 const input = new Input(canvas);
 const game = new GameManager();
