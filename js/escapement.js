@@ -263,12 +263,22 @@ export class Escapement {
     return this.wheel.lastDeltaAngle;
   }
 
+  get cadenceBpm() {
+    if (!this.lastStepInterval || this.lastStepInterval <= 0) {
+      return 0;
+    }
+    const effectiveInterval = Math.max(this.lastStepInterval, this.elapsedSinceStep);
+    return 60 / effectiveInterval;
+  }
+
   reset(pendulum = null) {
     this.wheel.reset();
     this.palletFork.reset();
     this.tickCount = 0;
     this.tockCount = 0;
     this.lastEvent = null;
+    this.elapsedSinceStep = 0;
+    this.lastStepInterval = 0;
     this.previousAngle = pendulum ? pendulum.angle : null;
   }
 
@@ -283,6 +293,10 @@ export class Escapement {
       return false;
     }
 
+    if (this.elapsedSinceStep > 0) {
+      this.lastStepInterval = this.elapsedSinceStep;
+    }
+    this.elapsedSinceStep = 0;
     this.lastEvent = eventType;
     this.wheel.advanceStep();
     return true;
@@ -329,6 +343,7 @@ export class Escapement {
   }
 
   update(deltaSeconds, pendulum = null) {
+    this.elapsedSinceStep += deltaSeconds;
     this.wheel.update(deltaSeconds);
     this.palletFork.update(deltaSeconds);
     this.processPendulum(pendulum);

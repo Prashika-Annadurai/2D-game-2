@@ -1,3 +1,4 @@
+import { CadenceManager } from "./cadence-platform.js";
 import { Escapement } from "./escapement.js";
 import { GAME_CONFIG, GAME_STATES } from "./config.js";
 import { GameManager } from "./game.js";
@@ -22,6 +23,10 @@ for (const [gearAId, gearBId] of GAME_CONFIG.gearCouplings.links) {
 const pendulum = new Pendulum();
 const escapement = new Escapement();
 escapement.reset(pendulum);
+const cadenceManager = new CadenceManager();
+for (const platformConfig of GAME_CONFIG.platforms) {
+  cadenceManager.add(platformConfig);
+}
 
 const renderer = new Renderer(canvas, { gearManager, pendulum, escapement });
 const input = new Input(canvas);
@@ -37,6 +42,7 @@ function resetMechanism() {
   pendulum.reset();
   gearManager.reset();
   escapement.reset(pendulum);
+  cadenceManager.reset();
 }
 
 function handleStateInput() {
@@ -120,6 +126,7 @@ function update(deltaSeconds) {
       deltaSeconds,
       GAME_CONFIG.gearCouplings.escapementTargets,
     );
+    cadenceManager.update(deltaSeconds, escapement.cadenceBpm, gearManager);
   }
   renderer.update(deltaSeconds, game.state);
 }
