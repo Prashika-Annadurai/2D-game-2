@@ -4,6 +4,7 @@ import { GAME_CONFIG, GAME_STATES } from "./config.js";
 import { GameManager } from "./game.js";
 import { GearManager } from "./gear-manager.js";
 import { Input } from "./input.js";
+import { MainspringManager } from "./mainspring.js";
 import { Pendulum } from "./pendulum.js";
 import { Renderer } from "./renderer.js";
 
@@ -27,6 +28,10 @@ const cadenceManager = new CadenceManager();
 for (const platformConfig of GAME_CONFIG.platforms) {
   cadenceManager.add(platformConfig);
 }
+const mainspringManager = new MainspringManager();
+for (const springConfig of GAME_CONFIG.mainsprings) {
+  mainspringManager.add(springConfig);
+}
 
 const renderer = new Renderer(canvas, {
   gearManager,
@@ -48,6 +53,7 @@ function resetMechanism() {
   gearManager.reset();
   escapement.reset(pendulum);
   cadenceManager.reset();
+  mainspringManager.reset();
 }
 
 function handleStateInput() {
@@ -130,14 +136,24 @@ function update(deltaSeconds) {
     gearManager.update(deltaSeconds);
     pendulum.update(deltaSeconds);
     escapement.update(deltaSeconds, pendulum);
+    mainspringManager.update(deltaSeconds, escapement.cadenceBpm);
+
+    const outputMultiplier = mainspringManager.outputMultiplier;
+    const isSlipping = mainspringManager.isSlipping;
+
     gearManager.propagateFromSource(
       escapement.wheel,
-      escapement.lastWheelDelta,
+      escapement.lastWheelDelta * outputMultiplier,
       deltaSeconds,
       GAME_CONFIG.gearCouplings.escapementTargets,
     );
-    cadenceManager.update(deltaSeconds, escapement.cadenceBpm, gearManager);
-    if (cadenceManager.allSynchronized) {
+    cadenceManager.update(
+      deltaSeconds,
+      escapement.cadenceBpm * outputMultiplier,
+      gearManager,
+      isSlipping,
+    );
+    if (!isSlipping && cadenceManager.allSynchronized) {
       pendulum.endDrag();
       game.transitionTo(GAME_STATES.LEVEL_COMPLETE);
     }

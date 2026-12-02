@@ -46,7 +46,7 @@ export class CadencePlatform {
     this.syncState = PLATFORM_SYNC_STATES.UNSYNCHRONIZED;
   }
 
-  update(deltaSeconds, escapementCadenceBpm, deltaAngle = 0) {
+  update(deltaSeconds, escapementCadenceBpm, deltaAngle = 0, hazardActive = false) {
     if (!this.active) {
       return;
     }
@@ -63,7 +63,7 @@ export class CadencePlatform {
 
     const diff = Math.abs(this.currentCadence - this.targetCadence);
 
-    if (this.currentCadence > 0 && diff <= this.tolerance) {
+    if (!hazardActive && this.currentCadence > 0 && diff <= this.tolerance) {
       this.syncState = PLATFORM_SYNC_STATES.SYNCHRONIZED;
       this.syncProgress = Math.min(
         this.stabilityDuration,
@@ -73,7 +73,7 @@ export class CadencePlatform {
         this.syncState = PLATFORM_SYNC_STATES.LOCKED;
       }
     } else {
-      if (this.currentCadence > 0 && diff <= this.nearTolerance) {
+      if (!hazardActive && this.currentCadence > 0 && diff <= this.nearTolerance) {
         this.syncState = PLATFORM_SYNC_STATES.NEAR;
       } else {
         this.syncState = PLATFORM_SYNC_STATES.UNSYNCHRONIZED;
@@ -201,7 +201,7 @@ export class CadenceManager {
     this.#platforms.clear();
   }
 
-  update(deltaSeconds, escapementCadenceBpm, gearManager) {
+  update(deltaSeconds, escapementCadenceBpm, gearManager, hazardActive = false) {
     for (const platform of this.#platforms.values()) {
       const sourceGear = platform.sourceGearId
         ? gearManager?.get(platform.sourceGearId)
@@ -209,7 +209,7 @@ export class CadenceManager {
       const deltaAngle = sourceGear
         ? sourceGear.angularVelocity * deltaSeconds
         : 0;
-      platform.update(deltaSeconds, escapementCadenceBpm, deltaAngle);
+      platform.update(deltaSeconds, escapementCadenceBpm, deltaAngle, hazardActive);
     }
   }
 
