@@ -167,7 +167,7 @@ function update(deltaSeconds) {
 }
 
 function render() {
-  renderer.render(game.state);
+  renderer.render(game.state, game.activePlayTimeSeconds);
 }
 
 function frame(timestamp) {

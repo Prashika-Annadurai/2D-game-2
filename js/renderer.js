@@ -52,7 +52,7 @@ export class Renderer {
     }
   }
 
-  render(state) {
+  render(state, activePlayTimeSeconds = 0) {
     const context = this.context;
     const { width, height } = GAME_CONFIG.canvas;
     const { centerX, centerY } = GAME_CONFIG.environment;
@@ -78,6 +78,8 @@ export class Renderer {
     if (this.pendulum) {
       this.pendulum.render(context);
     }
+    this.drawMechanismPanel(context, state, activePlayTimeSeconds);
+    this.drawCadencePanel(context);
     this.drawState(
       context,
       state,
@@ -309,6 +311,193 @@ export class Renderer {
       context.lineTo(platform.x, platform.y);
       context.stroke();
     }
+    context.restore();
+  }
+
+  drawPanelFrame(context, x, y, width, height, title) {
+    context.save();
+    context.fillStyle = "rgba(18, 22, 18, 0.84)";
+    context.strokeStyle = "rgba(155, 128, 80, 0.45)";
+    context.lineWidth = 1.2;
+    context.beginPath();
+    context.roundRect(x, y, width, height, 6);
+    context.fill();
+    context.stroke();
+
+    context.fillStyle = GAME_CONFIG.colors.brassHighlight;
+    context.font = "11px Georgia, serif";
+    context.textAlign = "left";
+    context.textBaseline = "top";
+    context.fillText(title, x + 12, y + 11);
+
+    context.strokeStyle = "rgba(155, 128, 80, 0.25)";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(x + 12, y + 29);
+    context.lineTo(x + width - 12, y + 29);
+    context.stroke();
+    context.restore();
+  }
+
+  drawMechanismPanel(context, state, activePlayTimeSeconds) {
+    const x = 22;
+    const y = 115;
+    const width = 184;
+    const height = 310;
+    this.drawPanelFrame(context, x, y, width, height, "MECHANISM");
+
+    context.save();
+    context.textAlign = "left";
+    context.textBaseline = "top";
+
+    // Weight indicator
+    const weight = this.pendulum ? Math.round(this.pendulum.weightDistance) : 0;
+    const minW = this.pendulum ? this.pendulum.minWeightDistance : 30;
+    const maxW = this.pendulum ? this.pendulum.maxWeightDistance : 100;
+    const weightNorm =
+      maxW > minW ? (weight - minW) / (maxW - minW) : 0;
+
+    context.fillStyle = GAME_CONFIG.colors.mutedText;
+    context.font = "9px Georgia, serif";
+    context.fillText("PENDULUM WEIGHT", x + 12, y + 40);
+    context.fillStyle = GAME_CONFIG.colors.primaryText;
+    context.font = "12px Georgia, serif";
+    context.fillText(`${weight}  (${minW}–${maxW})`, x + 12, y + 54);
+
+    context.fillStyle = "rgba(83, 84, 75, 0.5)";
+    context.fillRect(x + 12, y + 74, width - 24, 4);
+    context.fillStyle = GAME_CONFIG.colors.brassHighlight;
+    context.fillRect(x + 12, y + 74, (width - 24) * weightNorm, 4);
+    context.fillStyle = GAME_CONFIG.colors.mutedText;
+    context.font = "8px Georgia, serif";
+    context.fillText("FAST", x + 12, y + 82);
+    context.textAlign = "right";
+    context.fillText("SLOW", x + width - 12, y + 82);
+    context.textAlign = "left";
+
+    // Escapement tempo
+    const bpm = this.escapement ? Math.round(this.escapement.cadenceBpm) : 0;
+    const lastEvent = this.escapement?.lastEvent
+      ? this.escapement.lastEvent.toUpperCase()
+      : "IDLE";
+    context.fillStyle = GAME_CONFIG.colors.mutedText;
+    context.font = "9px Georgia, serif";
+    context.fillText("ESCAPEMENT TEMPO", x + 12, y + 106);
+    context.fillStyle = GAME_CONFIG.colors.primaryText;
+    context.font = "12px Georgia, serif";
+    context.fillText(`${bpm} BPM  [${lastEvent}]`, x + 12, y + 120);
+
+    // Gear train output
+    const isSlipping = Boolean(this.mainspringManager?.isSlipping);
+    const mult = this.mainspringManager ? this.mainspringManager.outputMultiplier : 1;
+    const gearLabel =
+      state === GAME_STATES.PAUSED
+        ? "PAUSED"
+        : isSlipping
+          ? `SLIPPING (${Math.round(mult * 100)}%)`
+          : `COUPLED (${Math.round(mult * 100)}%)`;
+    context.fillStyle = GAME_CONFIG.colors.mutedText;
+    context.font = "9px Georgia, serif";
+    context.fillText("GEAR TRAIN", x + 12, y + 150);
+    context.fillStyle = isSlipping ? "#f07c65" : GAME_CONFIG.colors.primaryText;
+    context.font = "12px Georgia, serif";
+    context.fillText(gearLabel, x + 12, y + 164);
+
+    // Mainspring tension
+    const spring = this.mainspringManager?.all()?.[0];
+    const tension = spring ? Math.round(spring.tension) : 0;
+    const springState = spring ? spring.state.toUpperCase() : "NORMAL";
+    const springColor =
+      springState === "SLIPPING"
+        ? "#d95b43"
+        : springState === "WARNING"
+          ? "#e3b25d"
+          : springState === "RECOVERING"
+            ? "#8fc48a"
+            : GAME_CONFIG.colors.brassHighlight;
+
+    context.fillStyle = GAME_CONFIG.colors.mutedText;
+    context.font = "9px Georgia, serif";
+    context.fillText("MAINSPRING", x + 12, y + 194);
+    context.fillStyle = springColor;
+    context.font = "12px Georgia, serif";
+    context.fillText(`${tension}%  ${springState}`, x + 12, y + 208);
+
+    context.fillStyle = "rgba(83, 84, 75, 0.5)";
+    context.fillRect(x + 12, y + 228, width - 24, 5);
+    context.fillStyle = springColor;
+    context.fillRect(x + 12, y + 228, ((width - 24) * tension) / 100, 5);
+
+    // Active play time
+    context.fillStyle = GAME_CONFIG.colors.mutedText;
+    context.font = "9px Georgia, serif";
+    context.fillText("TIME", x + 12, y + 252);
+    context.fillStyle = GAME_CONFIG.colors.primaryText;
+    context.font = "12px Georgia, serif";
+    context.fillText(`${activePlayTimeSeconds.toFixed(1)}s`, x + 12, y + 266);
+
+    context.restore();
+  }
+
+  drawCadencePanel(context) {
+    if (!this.cadenceManager) {
+      return;
+    }
+
+    const x = 794;
+    const y = 115;
+    const width = 184;
+    const height = 220;
+    this.drawPanelFrame(context, x, y, width, height, "CADENCE TARGETS");
+
+    const platforms = this.cadenceManager.all();
+    let lockedCount = 0;
+
+    context.save();
+    context.textAlign = "left";
+    context.textBaseline = "top";
+
+    platforms.forEach((platform, idx) => {
+      if (platform.isSynchronized) {
+        lockedCount += 1;
+      }
+      const rowY = y + 42 + idx * 68;
+      const name = platform.id === "left-cadence" ? "LEFT RING" : "RIGHT OUTPUT";
+      const statusColor = platform.isSynchronized
+        ? "#9ee69a"
+        : platform.syncState === "synchronized"
+          ? "#aee8a8"
+          : platform.syncState === "near"
+            ? "#e3b25d"
+            : GAME_CONFIG.colors.mutedText;
+
+      context.fillStyle = GAME_CONFIG.colors.mutedText;
+      context.font = "9px Georgia, serif";
+      context.fillText(name, x + 12, rowY);
+
+      context.fillStyle = statusColor;
+      context.font = "11px Georgia, serif";
+      context.fillText(
+        `${Math.round(platform.currentCadence)} / ${Math.round(platform.targetCadence)} BPM`,
+        x + 12,
+        rowY + 14,
+      );
+
+      context.textAlign = "right";
+      context.font = "9px Georgia, serif";
+      context.fillText(platform.syncState.toUpperCase(), x + width - 12, rowY);
+      context.textAlign = "left";
+
+      context.fillStyle = "rgba(83, 84, 75, 0.5)";
+      context.fillRect(x + 12, rowY + 34, width - 24, 5);
+      context.fillStyle = statusColor;
+      context.fillRect(x + 12, rowY + 34, (width - 24) * platform.progressRatio, 5);
+    });
+
+    context.fillStyle = GAME_CONFIG.colors.primaryText;
+    context.font = "11px Georgia, serif";
+    context.fillText(`LOCKED: ${lockedCount} / ${platforms.length}`, x + 12, y + 186);
+
     context.restore();
   }
 
