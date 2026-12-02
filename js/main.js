@@ -33,10 +33,16 @@ let lastFrameTimestamp = null;
 let accumulatorMs = 0;
 let running = false;
 
+function resetMechanism() {
+  pendulum.reset();
+  gearManager.reset();
+  escapement.reset(pendulum);
+}
+
 function handleStateInput() {
   if (input.consumeKeyPress("Enter")) {
     if (game.state === GAME_STATES.MENU) {
-      escapement.reset(pendulum);
+      resetMechanism();
       game.transitionTo(GAME_STATES.PLAYING);
     } else if (game.state === GAME_STATES.PAUSED) {
       game.transitionTo(GAME_STATES.PLAYING);
@@ -53,8 +59,7 @@ function handleStateInput() {
   }
 
   if (input.consumeKeyPress("KeyR") && game.state === GAME_STATES.PLAYING) {
-    pendulum.reset();
-    escapement.reset(pendulum);
+    resetMechanism();
   }
 }
 
