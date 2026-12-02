@@ -86,12 +86,15 @@ export class Renderer {
     if (this.pendulum) {
       this.pendulum.render(context);
     }
+    if (state === GAME_STATES.MENU) {
+      this.drawLevelSelectOverlay(context);
+      return;
+    }
+
     this.drawMechanismPanel(context, state, activePlayTimeSeconds);
     this.drawCadencePanel(context);
     this.drawGuidancePanel(context, state);
-    if (state === GAME_STATES.MENU) {
-      this.drawLevelSelectOverlay(context);
-    } else if (state === GAME_STATES.LEVEL_COMPLETE) {
+    if (state === GAME_STATES.LEVEL_COMPLETE) {
       this.drawLevelCompleteOverlay(context, activePlayTimeSeconds);
     }
     this.drawState(
@@ -519,20 +522,21 @@ export class Renderer {
   getLevelCardLayout() {
     const levels = this.levelManager?.allLevels ?? [];
     const cols = 4;
-    const cardW = 124;
-    const cardH = 84;
-    const gap = 12;
-    const totalW = cols * cardW + (cols - 1) * gap;
+    const cardW = 182;
+    const cardH = 136;
+    const gapX = 16;
+    const gapY = 16;
+    const totalW = cols * cardW + (cols - 1) * gapX;
     const startX = GAME_CONFIG.environment.centerX - totalW / 2;
-    const startY = 224;
+    const startY = 168;
 
     return levels.map((level, index) => {
       const col = index % cols;
       const row = Math.floor(index / cols);
       return {
         level,
-        x: startX + col * (cardW + gap),
-        y: startY + row * (cardH + gap),
+        x: startX + col * (cardW + gapX),
+        y: startY + row * (cardH + gapY),
         width: cardW,
         height: cardH,
       };
@@ -558,33 +562,33 @@ export class Renderer {
       return;
     }
 
-    const panelX = 216;
-    const panelY = 152;
-    const panelW = 568;
-    const panelH = 300;
+    const panelX = 86;
+    const panelY = 74;
+    const panelW = 828;
+    const panelH = 452;
     const cards = this.getLevelCardLayout();
 
     context.save();
-    context.fillStyle = "rgba(13, 17, 13, 0.92)";
+    context.fillStyle = "rgba(13, 17, 13, 0.9)";
     context.strokeStyle = GAME_CONFIG.colors.brass;
-    context.lineWidth = 1.5;
+    context.lineWidth = 1.6;
     context.beginPath();
-    context.roundRect(panelX, panelY, panelW, panelH, 10);
+    context.roundRect(panelX, panelY, panelW, panelH, 12);
     context.fill();
     context.stroke();
 
     context.textAlign = "center";
     context.textBaseline = "top";
     context.fillStyle = GAME_CONFIG.colors.primaryText;
-    context.font = "15px Georgia, serif";
-    context.fillText("POCKET WATCH CAMPAIGN", GAME_CONFIG.environment.centerX, panelY + 18);
+    context.font = "20px Georgia, serif";
+    context.fillText("POCKET WATCH CAMPAIGN", GAME_CONFIG.environment.centerX, panelY + 22);
 
     context.fillStyle = GAME_CONFIG.colors.mutedText;
-    context.font = "10px Georgia, serif";
+    context.font = "11px Georgia, serif";
     context.fillText(
       `PROGRESS: ${this.levelManager.completedCount} / ${this.levelManager.totalLevels} LEVELS COMPLETED`,
       GAME_CONFIG.environment.centerX,
-      panelY + 42,
+      panelY + 54,
     );
 
     for (const card of cards) {
@@ -594,57 +598,67 @@ export class Renderer {
       const selected = this.levelManager.currentLevelId === level.id;
 
       context.fillStyle = !unlocked
-        ? "rgba(22, 25, 22, 0.8)"
+        ? "rgba(20, 23, 20, 0.85)"
         : completed
-          ? "rgba(34, 52, 36, 0.9)"
-          : "rgba(38, 34, 24, 0.92)";
+          ? "rgba(32, 50, 34, 0.92)"
+          : "rgba(38, 34, 24, 0.94)";
       context.strokeStyle = selected && unlocked
         ? GAME_CONFIG.colors.primaryText
         : completed
           ? "#8fc48a"
           : unlocked
             ? GAME_CONFIG.colors.brass
-            : "rgba(83, 84, 75, 0.45)";
-      context.lineWidth = selected && unlocked ? 2 : 1.1;
+            : "rgba(83, 84, 75, 0.5)";
+      context.lineWidth = selected && unlocked ? 2.2 : 1.2;
 
       context.beginPath();
-      context.roundRect(x, y, width, height, 6);
+      context.roundRect(x, y, width, height, 8);
       context.fill();
       context.stroke();
 
       context.textAlign = "left";
-      context.fillStyle = unlocked ? GAME_CONFIG.colors.brassHighlight : "#6b6a5b";
+      context.fillStyle = unlocked ? GAME_CONFIG.colors.brassHighlight : "#727060";
       context.font = "10px Georgia, serif";
-      context.fillText(`LEVEL ${String(level.id).padStart(2, "0")}`, x + 9, y + 9);
+      context.fillText(`LEVEL ${String(level.id).padStart(2, "0")}`, x + 12, y + 12);
 
-      context.fillStyle = unlocked ? GAME_CONFIG.colors.primaryText : "#7c7a69";
-      context.font = "11px Georgia, serif";
-      context.fillText(level.name, x + 9, y + 27, width - 18);
+      context.textAlign = "right";
+      context.fillStyle = unlocked ? GAME_CONFIG.colors.mutedText : "#616052";
+      context.font = "10px Georgia, serif";
+      context.fillText(level.difficulty, x + width - 12, y + 12);
+      context.textAlign = "left";
 
-      context.fillStyle = unlocked ? GAME_CONFIG.colors.mutedText : "#5e5d50";
-      context.font = "9px Georgia, serif";
-      context.fillText(level.difficulty, x + 9, y + 46);
+      context.fillStyle = unlocked ? GAME_CONFIG.colors.primaryText : "#848270";
+      context.font = "14px Georgia, serif";
+      context.fillText(level.name, x + 12, y + 34, width - 24);
+
+      const targetSummary = (level.platforms ?? [])
+        .map((p) => `${Math.round(p.targetCadence)}`)
+        .join(" / ");
+      const objectiveText = `${level.platforms?.length ?? 0} target${(level.platforms?.length ?? 0) === 1 ? "" : "s"} · ${targetSummary} BPM`;
+      context.fillStyle = unlocked ? GAME_CONFIG.colors.mutedText : "#616052";
+      context.font = "10px Georgia, serif";
+      context.fillText(objectiveText, x + 12, y + 62, width - 24);
 
       context.fillStyle = completed
         ? "#9ee69a"
         : unlocked
           ? "#e3b25d"
-          : "#6b6a5b";
-      context.font = "9px Georgia, serif";
+          : "#727060";
+      context.font = "10px Georgia, serif";
       context.fillText(
         completed ? "COMPLETED" : unlocked ? "UNLOCKED" : "LOCKED",
-        x + 9,
-        y + 64,
+        x + 12,
+        y + height - 24,
       );
     }
 
     context.textAlign = "center";
     context.fillStyle = GAME_CONFIG.colors.mutedText;
-    context.font = "10px Georgia, serif";
+    context.font = "11px Georgia, serif";
     context.fillText(
-      "CLICK AN UNLOCKED LEVEL OR PRESS 1–8 · ENTER TO PLAY",
+      "CLICK AN UNLOCKED LEVEL OR PRESS 1–8  ·  ENTER TO PLAY SELECTED LEVEL",
       GAME_CONFIG.environment.centerX,
-      panelY + panelH - 24,
+      panelY + panelH - 30,
     );
     context.restore();
   }
