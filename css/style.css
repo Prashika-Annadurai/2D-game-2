@@ -101,3 +101,9 @@ body {
     font-size: 0.58rem;
   }
 }
+
+@media (max-height: 760px) {
+  .game-shell {
+    width: min(100%, 120vh);
+  }
+}

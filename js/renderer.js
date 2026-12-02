@@ -19,79 +19,168 @@ export class Renderer {
   render(state) {
     const context = this.context;
     const { width, height } = GAME_CONFIG.canvas;
+    const { centerX, centerY } = GAME_CONFIG.environment;
 
     context.clearRect(0, 0, width, height);
+    this.drawBackground(context, width, height);
+    this.drawWatchHousing(context, centerX, centerY);
+    this.drawInnerRings(context, centerX, centerY);
+    this.drawState(
+      context,
+      state,
+      centerX,
+      GAME_CONFIG.environment.stateLabelY,
+    );
+  }
+
+  drawBackground(context, width, height) {
     context.fillStyle = GAME_CONFIG.colors.background;
     context.fillRect(0, 0, width, height);
-    this.drawAtmosphere(context, width, height);
-    this.drawWatchOutline(context, width / 2, height / 2);
-    this.drawState(context, state, width / 2, height / 2);
-  }
 
-  drawAtmosphere(context, width, height) {
-    const gradient = context.createRadialGradient(
-      width / 2,
-      height / 2,
-      60,
-      width / 2,
-      height / 2,
-      width * 0.62,
-    );
-    gradient.addColorStop(0, GAME_CONFIG.colors.ambientGlow);
-    gradient.addColorStop(1, GAME_CONFIG.colors.vignette);
-    context.fillStyle = gradient;
+    const metalGradient = context.createLinearGradient(0, 0, 0, height);
+    metalGradient.addColorStop(0, "#1c201c");
+    metalGradient.addColorStop(0.52, GAME_CONFIG.colors.background);
+    metalGradient.addColorStop(1, GAME_CONFIG.colors.vignette);
+    context.fillStyle = metalGradient;
     context.fillRect(0, 0, width, height);
+
+    const { centerX, centerY, outerRadius } = GAME_CONFIG.environment;
+    const ambientGradient = context.createRadialGradient(
+      centerX,
+      centerY,
+      24,
+      centerX,
+      centerY,
+      outerRadius * 1.18,
+    );
+    ambientGradient.addColorStop(0, GAME_CONFIG.colors.ambientGlow);
+    ambientGradient.addColorStop(0.72, "rgba(77, 57, 34, 0.08)");
+    ambientGradient.addColorStop(1, "rgba(7, 10, 8, 0)");
+    context.fillStyle = ambientGradient;
+    context.fillRect(0, 0, width, height);
+
+    this.drawSurfaceTexture(context, width, height, centerX, centerY, outerRadius);
   }
 
-  drawWatchOutline(context, centerX, centerY) {
-    const outerRadius = 176;
-
+  drawSurfaceTexture(context, width, height, centerX, centerY, innerRadius) {
     context.save();
-    context.globalAlpha = 0.52;
-    context.strokeStyle = GAME_CONFIG.colors.brass;
-    context.lineWidth = 1;
     context.beginPath();
-    context.arc(centerX, centerY, outerRadius, 0, Math.PI * 2);
-    context.stroke();
+    context.rect(0, 0, width, height);
+    context.arc(centerX, centerY, innerRadius + 10, 0, Math.PI * 2);
+    context.clip("evenodd");
 
-    context.globalAlpha = 0.25;
     context.strokeStyle = GAME_CONFIG.colors.brassHighlight;
-    context.beginPath();
-    context.arc(centerX, centerY, outerRadius - 9, 0, Math.PI * 2);
-    context.stroke();
-
-    for (let mark = 0; mark < 60; mark += 1) {
-      const angle = (mark / 60) * Math.PI * 2 - Math.PI / 2;
-      const majorMark = mark % 5 === 0;
-      const innerRadius = majorMark ? 151 : 158;
-      const outerMarkRadius = 163;
-
-      context.lineWidth = majorMark ? 1.5 : 0.8;
-      context.globalAlpha = majorMark ? 0.56 : 0.32;
-      context.strokeStyle = majorMark
-        ? GAME_CONFIG.colors.brassHighlight
-        : GAME_CONFIG.colors.brass;
+    context.globalAlpha = 0.035;
+    context.lineWidth = 0.7;
+    for (let y = 8; y < height; y += 12) {
       context.beginPath();
-      context.moveTo(
-        centerX + Math.cos(angle) * innerRadius,
-        centerY + Math.sin(angle) * innerRadius,
-      );
-      context.lineTo(
-        centerX + Math.cos(angle) * outerMarkRadius,
-        centerY + Math.sin(angle) * outerMarkRadius,
-      );
+      context.moveTo(0, y);
+      context.lineTo(width, y);
       context.stroke();
     }
+    context.restore();
+  }
 
-    context.globalAlpha = 0.24;
-    context.strokeStyle = GAME_CONFIG.colors.brass;
+  drawWatchHousing(context, centerX, centerY) {
+    const { outerRadius, housingInnerRadius } = GAME_CONFIG.environment;
+    context.save();
     context.beginPath();
-    context.arc(centerX, centerY, 76, 0, Math.PI * 2);
+    context.arc(centerX, centerY, outerRadius, 0, Math.PI * 2);
+    const housingGradient = context.createLinearGradient(
+      0,
+      centerY - outerRadius,
+      0,
+      centerY + outerRadius,
+    );
+    housingGradient.addColorStop(0, GAME_CONFIG.colors.copperHighlight);
+    housingGradient.addColorStop(0.12, GAME_CONFIG.colors.brassHighlight);
+    housingGradient.addColorStop(0.32, GAME_CONFIG.colors.copper);
+    housingGradient.addColorStop(0.68, GAME_CONFIG.colors.housingShadow);
+    housingGradient.addColorStop(0.9, GAME_CONFIG.colors.copper);
+    housingGradient.addColorStop(1, GAME_CONFIG.colors.brass);
+    context.fillStyle = housingGradient;
+    context.fill();
+
+    context.beginPath();
+    context.arc(centerX, centerY, housingInnerRadius, 0, Math.PI * 2);
+    context.fillStyle = GAME_CONFIG.colors.housingShadow;
+    context.fill();
+
+    context.globalAlpha = 0.82;
+    context.strokeStyle = GAME_CONFIG.colors.brassHighlight;
+    context.lineWidth = 1.2;
+    context.beginPath();
+    context.arc(centerX, centerY, outerRadius - 2, 0, Math.PI * 2);
+    context.stroke();
+
+    context.globalAlpha = 0.48;
+    context.strokeStyle = GAME_CONFIG.colors.brassHighlight;
+    context.lineWidth = 1;
+    context.beginPath();
+    context.arc(centerX, centerY, outerRadius - 10, 0, Math.PI * 2);
+    context.stroke();
+
+    context.globalAlpha = 0.65;
+    context.strokeStyle = GAME_CONFIG.colors.brass;
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.arc(centerX, centerY, housingInnerRadius + 1, 0, Math.PI * 2);
     context.stroke();
     context.restore();
   }
 
-  drawState(context, state, centerX, centerY) {
+  drawInnerRings(context, centerX, centerY) {
+    const { housingInnerRadius, innerRimRadius, innerPlateRadius } =
+      GAME_CONFIG.environment;
+
+    context.save();
+    const plateGradient = context.createRadialGradient(
+      centerX - 56,
+      centerY - 90,
+      12,
+      centerX,
+      centerY,
+      housingInnerRadius,
+    );
+    plateGradient.addColorStop(0, "#292a23");
+    plateGradient.addColorStop(0.58, "#191d19");
+    plateGradient.addColorStop(1, "#101410");
+    context.fillStyle = plateGradient;
+    context.beginPath();
+    context.arc(centerX, centerY, housingInnerRadius - 2, 0, Math.PI * 2);
+    context.fill();
+
+    context.strokeStyle = GAME_CONFIG.colors.copperHighlight;
+    context.globalAlpha = 0.7;
+    context.lineWidth = 2;
+    context.beginPath();
+    context.arc(centerX, centerY, innerRimRadius + 9, 0, Math.PI * 2);
+    context.stroke();
+
+    context.strokeStyle = GAME_CONFIG.colors.brass;
+    context.globalAlpha = 0.42;
+    context.lineWidth = 1;
+    context.beginPath();
+    context.arc(centerX, centerY, innerRimRadius, 0, Math.PI * 2);
+    context.stroke();
+
+    context.strokeStyle = GAME_CONFIG.colors.steel;
+    context.globalAlpha = 0.58;
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.arc(centerX, centerY, innerPlateRadius, 0, Math.PI * 2);
+    context.stroke();
+
+    context.strokeStyle = GAME_CONFIG.colors.brassHighlight;
+    context.globalAlpha = 0.22;
+    context.lineWidth = 0.8;
+    context.beginPath();
+    context.arc(centerX, centerY, innerPlateRadius - 7, 0, Math.PI * 2);
+    context.stroke();
+    context.restore();
+  }
+
+  drawState(context, state, centerX, stateY) {
     const stateHint = {
       MENU: "PRESS ENTER TO BEGIN",
       PLAYING: "ESC TO PAUSE",
@@ -103,19 +192,14 @@ export class Renderer {
     context.save();
     context.textAlign = "center";
     context.textBaseline = "middle";
-    context.fillStyle = GAME_CONFIG.colors.mutedText;
-    context.font = "12px Georgia, serif";
-    context.letterSpacing = "3px";
-    context.fillText(GAME_CONFIG.title.toUpperCase(), centerX, centerY - 19);
-
     context.fillStyle = GAME_CONFIG.colors.primaryText;
-    context.font = "26px Georgia, serif";
-    context.letterSpacing = "5px";
-    context.fillText(state, centerX, centerY + 20);
+    context.font = "15px Georgia, serif";
+    context.letterSpacing = "3px";
+    context.fillText(state, centerX, stateY);
     context.fillStyle = GAME_CONFIG.colors.mutedText;
-    context.font = "11px Georgia, serif";
-    context.letterSpacing = "2px";
-    context.fillText(stateHint, centerX, centerY + 53);
+    context.font = "8px Georgia, serif";
+    context.letterSpacing = "1px";
+    context.fillText(stateHint, centerX, stateY + 16);
     context.restore();
   }
 }
