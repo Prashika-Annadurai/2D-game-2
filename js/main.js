@@ -9,6 +9,7 @@ import { LevelManager } from "./level-manager.js";
 import { MainspringManager } from "./mainspring.js";
 import { Pendulum } from "./pendulum.js";
 import { Renderer } from "./renderer.js";
+import { TutorialManager } from "./tutorial.js";
 
 const canvas = document.querySelector("#game-canvas");
 
@@ -28,6 +29,7 @@ const escapement = new Escapement();
 const cadenceManager = new CadenceManager();
 const mainspringManager = new MainspringManager();
 const levelManager = new LevelManager(CAMPAIGN_LEVELS);
+const tutorialManager = new TutorialManager();
 
 const renderer = new Renderer(canvas, {
   gearManager,
@@ -36,6 +38,7 @@ const renderer = new Renderer(canvas, {
   cadenceManager,
   mainspringManager,
   levelManager,
+  tutorialManager,
 });
 const input = new Input(canvas);
 const game = new GameManager();
@@ -79,7 +82,28 @@ function resetMechanism() {
 loadLevel(levelManager.getCurrentLevel());
 
 function handleStateInput() {
+  if (game.state === GAME_STATES.MENU && tutorialManager.isOpen) {
+    if (input.consumeKeyPress("ArrowRight") || input.consumeKeyPress("KeyD")) {
+      tutorialManager.nextPage();
+    }
+    if (input.consumeKeyPress("ArrowLeft") || input.consumeKeyPress("KeyA")) {
+      tutorialManager.previousPage();
+    }
+    if (input.consumeKeyPress("Escape") || input.consumeKeyPress("KeyM")) {
+      tutorialManager.close();
+    }
+    input.consumeKeyPress("Enter");
+    for (let id = 1; id <= levelManager.totalLevels; id += 1) {
+      input.consumeKeyPress(`Digit${id}`);
+    }
+    return;
+  }
+
   if (game.state === GAME_STATES.MENU) {
+    if (input.consumeKeyPress("KeyH")) {
+      tutorialManager.open(0);
+      return;
+    }
     for (let id = 1; id <= levelManager.totalLevels; id += 1) {
       if (input.consumeKeyPress(`Digit${id}`) && levelManager.isUnlocked(id)) {
         levelManager.selectLevel(id);
@@ -150,6 +174,40 @@ function handlePointerInput() {
     }
     pendulum.setHovered(false);
     pendulum.deselect();
+
+    if (tutorialManager.isOpen) {
+      const hoveredControl = input.pointer.inside
+        ? renderer.hitTestTutorialControl(input.pointer.x, input.pointer.y)
+        : null;
+      const controlEnabled =
+        hoveredControl === "close" ||
+        hoveredControl === "back" ||
+        (hoveredControl === "prev" && tutorialManager.canGoPrevious) ||
+        (hoveredControl === "next" && tutorialManager.canGoNext);
+      canvas.style.cursor = controlEnabled ? "pointer" : "default";
+
+      if (justPressed && controlEnabled) {
+        if (hoveredControl === "prev") {
+          tutorialManager.previousPage();
+        } else if (hoveredControl === "next") {
+          tutorialManager.nextPage();
+        } else if (hoveredControl === "close" || hoveredControl === "back") {
+          tutorialManager.close();
+        }
+      }
+      return;
+    }
+
+    const hoveringHowToPlay =
+      input.pointer.inside &&
+      renderer.hitTestHowToPlayButton(input.pointer.x, input.pointer.y);
+    if (hoveringHowToPlay) {
+      canvas.style.cursor = "pointer";
+      if (justPressed) {
+        tutorialManager.open(0);
+      }
+      return;
+    }
 
     const hoveredLevel = input.pointer.inside
       ? renderer.hitTestLevelCard(input.pointer.x, input.pointer.y)
