@@ -9,7 +9,7 @@ import {
 } from "./mechanical-components.js";
 
 export class Renderer {
-  constructor(canvas, { gearManager, pendulum, escapement } = {}) {
+  constructor(canvas, { gearManager, pendulum, escapement, cadenceManager } = {}) {
     this.canvas = canvas;
     this.context = canvas.getContext("2d", { alpha: false });
 
@@ -26,6 +26,7 @@ export class Renderer {
     this.gearManager = gearManager;
     this.pendulum = pendulum;
     this.escapement = escapement;
+    this.cadenceManager = cadenceManager;
   }
 
   update(deltaSeconds, state) {
@@ -57,11 +58,15 @@ export class Renderer {
     this.drawWatchHousing(context, centerX, centerY);
     this.drawInnerRings(context, centerX, centerY);
     this.drawDecorativeComponents(context, centerX, centerY);
+    this.drawPlatformLinkages(context);
     if (this.gearManager) {
       this.gearManager.render(context);
     }
     if (this.escapement) {
       this.escapement.render(context);
+    }
+    if (this.cadenceManager) {
+      this.cadenceManager.render(context);
     }
     if (this.pendulum) {
       this.pendulum.render(context);
@@ -273,13 +278,40 @@ export class Renderer {
     }
   }
 
+  drawPlatformLinkages(context) {
+    if (!this.cadenceManager || !this.gearManager) {
+      return;
+    }
+
+    context.save();
+    context.setLineDash([4, 4]);
+    context.lineWidth = 1.2;
+    for (const platform of this.cadenceManager.all()) {
+      if (!platform.active || !platform.sourceGearId) {
+        continue;
+      }
+      const gear = this.gearManager.get(platform.sourceGearId);
+      if (!gear) {
+        continue;
+      }
+      context.strokeStyle = platform.isSynchronized
+        ? "rgba(158, 230, 154, 0.55)"
+        : "rgba(197, 169, 111, 0.32)";
+      context.beginPath();
+      context.moveTo(gear.x, gear.y);
+      context.lineTo(platform.x, platform.y);
+      context.stroke();
+    }
+    context.restore();
+  }
+
   drawState(context, state, centerX, stateY) {
     const stateHint = {
       MENU: "PRESS ENTER TO BEGIN",
-      PLAYING: "ESC TO PAUSE",
+      PLAYING: "ESC TO PAUSE | R TO RESET",
       PAUSED: "ENTER TO RESUME",
-      LEVEL_COMPLETE: "RETURN TO MENU",
-      GAME_OVER: "RETURN TO MENU",
+      LEVEL_COMPLETE: "PRESS ENTER FOR MENU",
+      GAME_OVER: "PRESS ENTER FOR MENU",
     }[state];
 
     context.save();

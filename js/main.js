@@ -28,7 +28,12 @@ for (const platformConfig of GAME_CONFIG.platforms) {
   cadenceManager.add(platformConfig);
 }
 
-const renderer = new Renderer(canvas, { gearManager, pendulum, escapement });
+const renderer = new Renderer(canvas, {
+  gearManager,
+  pendulum,
+  escapement,
+  cadenceManager,
+});
 const input = new Input(canvas);
 const game = new GameManager();
 input.initialize();
@@ -52,6 +57,11 @@ function handleStateInput() {
       game.transitionTo(GAME_STATES.PLAYING);
     } else if (game.state === GAME_STATES.PAUSED) {
       game.transitionTo(GAME_STATES.PLAYING);
+    } else if (
+      game.state === GAME_STATES.LEVEL_COMPLETE ||
+      game.state === GAME_STATES.GAME_OVER
+    ) {
+      game.transitionTo(GAME_STATES.MENU);
     }
   }
 
@@ -127,6 +137,10 @@ function update(deltaSeconds) {
       GAME_CONFIG.gearCouplings.escapementTargets,
     );
     cadenceManager.update(deltaSeconds, escapement.cadenceBpm, gearManager);
+    if (cadenceManager.allSynchronized) {
+      pendulum.endDrag();
+      game.transitionTo(GAME_STATES.LEVEL_COMPLETE);
+    }
   }
   renderer.update(deltaSeconds, game.state);
 }
