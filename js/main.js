@@ -37,6 +37,7 @@ function handleStateInput() {
 
 function update(deltaSeconds) {
   game.update(deltaSeconds);
+  renderer.update(deltaSeconds, game.state);
 }
 
 function render() {

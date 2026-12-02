@@ -37,6 +37,28 @@ export const GAME_CONFIG = Object.freeze({
     clearPlayfieldRadius: 180,
     stateLabelY: 38,
   }),
+  decoration: Object.freeze({
+    engravedMarkRadius: 236,
+    engravedMarkCount: 60,
+    majorMarkEvery: 5,
+    majorMarkLength: 8,
+    minorMarkLength: 4,
+    gearTeeth: 12,
+    gearOrbitRadius: 226,
+    screwOrbitRadius: 259,
+    gearRadius: 17,
+    screwRadius: 4.5,
+    connectingRodWidth: 3,
+    gearAngles: Object.freeze([
+      -Math.PI * 0.75,
+      -Math.PI * 0.25,
+      Math.PI * 0.25,
+      Math.PI * 0.75,
+    ]),
+  }),
+  animation: Object.freeze({
+    gearAngularSpeeds: Object.freeze([0.11, -0.14, 0.09, -0.12]),
+  }),
   timing: Object.freeze({
     targetFrameRate,
     fixedStepMs: 1000 / targetFrameRate,

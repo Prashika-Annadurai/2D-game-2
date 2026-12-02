@@ -1,4 +1,5 @@
 import { GAME_CONFIG } from "./config.js";
+import { GAME_STATES } from "./config.js";
 import {
   drawConnectingRod,
   drawDecorativeGear,
@@ -21,6 +22,26 @@ export class Renderer {
     this.context.imageSmoothingEnabled = true;
     this.context.lineCap = "round";
     this.context.lineJoin = "round";
+    this.gearRotations = GAME_CONFIG.animation.gearAngularSpeeds.map(() => 0);
+  }
+
+  update(deltaSeconds, state) {
+    if (!Number.isFinite(deltaSeconds) || deltaSeconds < 0) {
+      throw new RangeError("Renderer updates require a finite, non-negative delta.");
+    }
+
+    if (state === GAME_STATES.PAUSED) {
+      return;
+    }
+
+    for (let index = 0; index < this.gearRotations.length; index += 1) {
+      const speed = GAME_CONFIG.animation.gearAngularSpeeds[index];
+      this.gearRotations[index] =
+        (this.gearRotations[index] + speed * deltaSeconds) % (Math.PI * 2);
+      if (this.gearRotations[index] < 0) {
+        this.gearRotations[index] += Math.PI * 2;
+      }
+    }
   }
 
   render(state) {
@@ -190,15 +211,15 @@ export class Renderer {
 
   drawDecorativeComponents(context, centerX, centerY) {
     const { clearPlayfieldRadius } = GAME_CONFIG.environment;
-    const gearOrbitRadius = 226;
-    const screwOrbitRadius = 259;
-    const gearRadius = 17;
-    const diagonalAngles = [
-      -Math.PI * 0.75,
-      -Math.PI * 0.25,
-      Math.PI * 0.25,
-      Math.PI * 0.75,
-    ];
+    const {
+      engravedMarkRadius,
+      gearOrbitRadius,
+      screwOrbitRadius,
+      gearRadius,
+      screwRadius,
+      connectingRodWidth,
+      gearAngles,
+    } = GAME_CONFIG.decoration;
 
     drawMechanicalRing(
       context,
@@ -210,9 +231,10 @@ export class Renderer {
       GAME_CONFIG.colors.brass,
       0.32,
     );
-    drawEngravedMarkings(context, centerX, centerY, 236);
+    drawEngravedMarkings(context, centerX, centerY, engravedMarkRadius);
 
-    for (const angle of diagonalAngles) {
+    for (let index = 0; index < gearAngles.length; index += 1) {
+      const angle = gearAngles[index];
       const directionX = Math.cos(angle);
       const directionY = Math.sin(angle);
       const gearX = centerX + directionX * gearOrbitRadius;
@@ -226,10 +248,16 @@ export class Renderer {
         centerY + directionY * (gearOrbitRadius + gearRadius - 1),
         centerX + directionX * (screwOrbitRadius - 5),
         centerY + directionY * (screwOrbitRadius - 5),
-        3,
+        connectingRodWidth,
       );
-      drawDecorativeGear(context, gearX, gearY, gearRadius, 0);
-      drawMechanicalScrew(context, screwX, screwY, 4.5);
+      drawDecorativeGear(
+        context,
+        gearX,
+        gearY,
+        gearRadius,
+        this.gearRotations[index],
+      );
+      drawMechanicalScrew(context, screwX, screwY, screwRadius);
     }
   }
 

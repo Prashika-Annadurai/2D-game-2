@@ -26,3 +26,5 @@ The canvas uses a fixed logical resolution of 1000 × 600 and scales proportiona
 Press **Enter** to move from the menu into the empty play state. Press **Escape** to pause or resume. These controls only exercise the state foundation; puzzle gameplay is not implemented yet.
 
 The watch housing and metal detailing frame a clear central playfield reserved for future gameplay. All gear and linkage shapes are currently decorative.
+
+The small rim gears rotate at configured rates using the main fixed-step update. Their motion freezes while paused and resumes without starting another animation loop.

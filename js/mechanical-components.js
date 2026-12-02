@@ -42,13 +42,15 @@ export function drawMechanicalRing(
 
 export function drawEngravedMarkings(context, centerX, centerY, radius) {
   const { brass, brassHighlight } = GAME_CONFIG.colors;
+  const { engravedMarkCount, majorMarkEvery, majorMarkLength, minorMarkLength } =
+    GAME_CONFIG.decoration;
 
   context.save();
-  for (let mark = 0; mark < 60; mark += 1) {
-    const angle = (mark / 60) * Math.PI * 2 - Math.PI / 2;
-    const majorMark = mark % 5 === 0;
+  for (let mark = 0; mark < engravedMarkCount; mark += 1) {
+    const angle = (mark / engravedMarkCount) * Math.PI * 2 - Math.PI / 2;
+    const majorMark = mark % majorMarkEvery === 0;
     const outerRadius = radius + 1;
-    const innerRadius = radius - (majorMark ? 8 : 4);
+    const innerRadius = radius - (majorMark ? majorMarkLength : minorMarkLength);
 
     context.globalAlpha = majorMark ? 0.68 : 0.34;
     context.strokeStyle = majorMark ? brassHighlight : brass;
@@ -68,7 +70,7 @@ export function drawEngravedMarkings(context, centerX, centerY, radius) {
 }
 
 export function drawDecorativeGear(context, centerX, centerY, radius, rotation) {
-  const teeth = 12;
+  const teeth = GAME_CONFIG.decoration.gearTeeth;
   const rootRadius = radius * 0.78;
   const toothStep = (Math.PI * 2) / teeth;
 
