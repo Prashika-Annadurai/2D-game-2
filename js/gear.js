@@ -14,9 +14,13 @@ export class Gear {
     this.y = options.y;
     this.radius = options.radius;
     this.teeth = options.teeth;
-    this.rotation = options.rotation ?? 0;
-    this.angularVelocity = options.angularVelocity ?? 0;
+    this.initialRotation = options.rotation ?? 0;
+    this.initialAngularVelocity = options.angularVelocity ?? 0;
+    this.rotation = this.initialRotation;
+    this.angularVelocity = this.initialAngularVelocity;
     this.active = options.active ?? true;
+    this.driven = options.driven ?? false;
+    this.role = options.role ?? "standard";
     this.visual = options.visual ?? GAME_CONFIG.gearVisual;
   }
 
@@ -41,8 +45,21 @@ export class Gear {
     }
   }
 
+  reset() {
+    this.rotation = normalizeAngle(this.initialRotation);
+    this.angularVelocity = this.driven ? 0 : this.initialAngularVelocity;
+  }
+
+  applyCoupledDelta(deltaAngle, deltaSeconds = 0) {
+    if (!this.active || !Number.isFinite(deltaAngle)) {
+      return;
+    }
+    this.rotation = normalizeAngle(this.rotation + deltaAngle);
+    this.angularVelocity = deltaSeconds > 0 ? deltaAngle / deltaSeconds : 0;
+  }
+
   update(deltaSeconds) {
-    if (!this.active) {
+    if (!this.active || this.driven) {
       return;
     }
     this.rotation = normalizeAngle(this.rotation + this.angularVelocity * deltaSeconds);
@@ -99,7 +116,12 @@ export class Gear {
   }
 
   drawBody(context) {
-    const { radius, visual } = this;
+    const { radius, visual, role } = this;
+
+    if (role === "puzzle-ring") {
+      this.drawPuzzleRingBody(context);
+      return;
+    }
 
     context.globalAlpha = visual.highlightAlpha;
     context.strokeStyle = visual.rimColor;
@@ -135,6 +157,61 @@ export class Gear {
     context.fill();
     context.strokeStyle = visual.rimColor;
     context.lineWidth = 0.8;
+    context.stroke();
+  }
+
+  drawPuzzleRingBody(context) {
+    const { radius, visual } = this;
+
+    // Outer recessed ring channel
+    context.strokeStyle = visual.rimColor;
+    context.lineWidth = 2.2;
+    context.beginPath();
+    context.arc(0, 0, radius * 0.72, 0, TAU);
+    context.stroke();
+
+    context.globalAlpha = 0.45;
+    context.strokeStyle = visual.hubColor;
+    context.lineWidth = 1.2;
+    context.beginPath();
+    context.arc(0, 0, radius * 0.46, 0, TAU);
+    context.stroke();
+    context.globalAlpha = 1;
+
+    // Graduated index ticks on the puzzle ring
+    for (let mark = 0; mark < 8; mark += 1) {
+      const angle = (mark / 8) * TAU;
+      context.strokeStyle = mark === 0 ? visual.hubColor : visual.rimColor;
+      context.lineWidth = mark === 0 ? 2.2 : 1.1;
+      context.beginPath();
+      context.moveTo(Math.cos(angle) * radius * 0.5, Math.sin(angle) * radius * 0.5);
+      context.lineTo(Math.cos(angle) * radius * 0.68, Math.sin(angle) * radius * 0.68);
+      context.stroke();
+    }
+
+    // Distinct brass/ivory index pointer at angle 0
+    context.fillStyle = visual.hubColor;
+    context.beginPath();
+    context.arc(radius * 0.6, 0, Math.max(3, radius * 0.09), 0, TAU);
+    context.fill();
+
+    // Center hub
+    const hubGradient = context.createRadialGradient(
+      -radius * 0.1,
+      -radius * 0.1,
+      radius * 0.05,
+      0,
+      0,
+      radius * 0.24,
+    );
+    hubGradient.addColorStop(0, visual.hubColor);
+    hubGradient.addColorStop(1, visual.bodyColor);
+    context.fillStyle = hubGradient;
+    context.beginPath();
+    context.arc(0, 0, radius * 0.22, 0, TAU);
+    context.fill();
+    context.strokeStyle = visual.rimColor;
+    context.lineWidth = 1;
     context.stroke();
   }
 }
